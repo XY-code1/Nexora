@@ -29,7 +29,6 @@ def _empty_dacl(path: Path) -> None:
         capture_output=True, text=True, errors="replace",
     )
     assert completed.returncode == 0, completed.stderr
-    win_acl._SECURED.discard(str(path.resolve()))
 
 
 def test_create_private_file_does_not_overwrite(tmp_path: Path) -> None:
@@ -45,6 +44,21 @@ def test_secure_private_file_is_readable_and_idempotent(tmp_path: Path) -> None:
     assert win_acl.secure_private_file(target)
     assert win_acl.secure_private_file(target)
     assert win_acl.read_private_bytes(target) == b"payload"
+
+
+def test_protect_rejects_symlink(tmp_path: Path) -> None:
+    target = tmp_path / "target.txt"
+    target.write_bytes(b"payload")
+    link = tmp_path / "link.txt"
+    try:
+        link.symlink_to(target)
+    except (OSError, NotImplementedError):
+        pytest.skip("symlink creation is not permitted here")
+    before = target.stat().st_mode & 0o777
+    with pytest.raises(RuntimeError):
+        win_acl.protect_private_path(link)
+    assert win_acl.secure_private_file(link) is False
+    assert (target.stat().st_mode & 0o777) == before
 
 
 def test_repair_preserves_contents(tmp_path: Path) -> None:

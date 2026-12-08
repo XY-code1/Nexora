@@ -29,7 +29,7 @@ from filelock import FileLock, Timeout
 import desktop_shell
 from apps.api import create_app
 from core import win_acl
-from core.windows_security import ensure_private_directory
+from core.vault_identity import app_data_root
 
 ROOT = Path(__file__).parent
 HOST = "127.0.0.1"
@@ -52,9 +52,27 @@ def _redact(text: str) -> str:
 
 def runtime_directory(override: Path | None = None) -> Path:
     if override:
-        return override.expanduser().resolve()
+        # Do not resolve(): resolving follows a symlink or junction, and the
+        # ACL layer must reject the link instead of protecting its target.
+        return Path(os.path.abspath(override.expanduser()))
     base = Path(os.environ.get("LOCALAPPDATA", Path.home() / "AppData" / "Local"))
-    return base / "PersonalAIProfile"
+    return Path(os.path.abspath(base / "PersonalAIProfile"))
+
+
+def _reject_runtime_vault_overlap(state_dir: Path, vault: Path) -> None:
+    """Reject a runtime directory that contains, or sits inside, a private Vault."""
+    try:
+        state_dir.relative_to(vault)
+    except ValueError:
+        pass
+    else:
+        raise RuntimeError("Runtime 目录不能位于私人 Vault 内；请选择独立目录。")
+    try:
+        vault.relative_to(state_dir)
+    except ValueError:
+        pass
+    else:
+        raise RuntimeError("私人 Vault 不能位于 Runtime 目录内；请选择独立目录。")
 
 
 def configure_logging(state_dir: Path) -> None:
@@ -338,14 +356,12 @@ def relaunch(vault: Path, runtime_dir: Path, args: argparse.Namespace) -> None:
 def launch(args: argparse.Namespace) -> int:
     state_dir = runtime_directory(args.runtime_dir)
     if args.vault:
-        selected_vault = args.vault.expanduser().resolve()
-        try:
-            state_dir.relative_to(selected_vault)
-        except ValueError:
-            pass
-        else:
-            raise RuntimeError("Runtime 目录不能位于私人 Vault 内；请选择独立目录。")
-    ensure_private_directory(state_dir)
+        _reject_runtime_vault_overlap(state_dir.resolve(), args.vault.expanduser().resolve())
+    win_acl.ensure_private_directory(state_dir)
+    # Recursive migration is limited to the app-owned app-data root and must run
+    # independently of --runtime-dir, otherwise a custom runtime directory would
+    # skip hardening existing app-data files.
+    win_acl.ensure_private_tree(app_data_root())
     configure_logging(state_dir)
     runtime_file = state_dir / "runtime.json"
     lock_file = state_dir / "launcher.lock"
@@ -377,6 +393,7 @@ def launch(args: argparse.Namespace) -> int:
         vault = choose_vault(args.vault)
         LOGGER.info("vault selected (path omitted from log)")
         while True:
+            _reject_runtime_vault_overlap(state_dir.resolve(), vault)
             ensure_vault(vault)
             token = secrets.token_urlsafe(32)
             _remember_secret(token)

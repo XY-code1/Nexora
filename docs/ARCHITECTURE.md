@@ -16,7 +16,7 @@ FastAPI apps/api/main.py ─────────── Windows launcher.py /
        ├── core/{onboarding,human3,monthly_reflection,growth}.py
        ├── core/{security,access}.py     client scopes, access policy, audit chain
        ├── core/{vault_identity,vault_management,repository}.py
-       ├── core/win_acl.py              explicit user-only DACL + damage repair
+       ├── core/win_acl.py              atomic user-only DACL, directory trees, damage repair
        ├── core/{sync,github}.py         local Git + optional private GitHub setup
        └── core/{provider_auth,provider_adapters}.py
                     │ explicit preview/decision
@@ -53,7 +53,7 @@ MCP stdio gateway mcp_server.py ── scoped token + PROFILE_VAULT_ID handshake
 
 1. Browser→FastAPI：bearer token 只保存在内存并从 URL fragment 清除；token 通过受限 runtime 文件而非 argv 传递。
 2. FastAPI/Core→Vault：所有正式写入经过路径约束、锁、revision 与原子/事务操作。
-3. Windows 本地状态：`binding.key`、`runtime.json`、`providers.json`、`provider-audit.jsonl` 使用仅当前用户 SID 的显式 DACL；损坏 DACL 只修复、不轮换密钥。
+3. Windows 本地状态：`core/win_acl.py` 是唯一入口，`binding.key`、`runtime.json`、`providers.json`、`provider-audit.jsonl` 及 app-data 目录树统一使用仅当前用户、SYSTEM、Administrators 的受保护 DACL（目录带 `OICI` 继承）；损坏 DACL 只修复、不轮换密钥，链接和重解析点不会被跟随。热路径只验证根目录，启动时对 app-owned 树整树重保护。
 4. MCP→Vault：客户端 token、scope、`ai_access` 和 Vault identity 四重约束。
 5. Provider→Internet：仅用户批准的请求 payload 可离开本机。
 6. Public repo↔Private Vault：必须物理隔离；发布/提交前执行敏感文件扫描与 release gate。

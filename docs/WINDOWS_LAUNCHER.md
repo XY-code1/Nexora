@@ -30,7 +30,7 @@ python launcher.py --vault C:\absolute\path\my-ai-profile
 - **第二个实例**：拿不到锁时读取现有 `runtime.json`；服务健康则复用并打开窗口，不启动第二个服务。
 - **异常退出**：残留的 runtime/lock 会在下次启动重新获取锁后被覆盖；Vault 内 pending 事务由 Core 在下次加锁时恢复。
 - **Vault 切换**：服务退出后由新进程重新拉起（WebView 不能在同一进程启动两次）。
-- **ACL 损坏**：`core/win_acl.py` 只修复 DACL，不轮换 `binding.key`，以免使既有受管备份失效。
+- **ACL 损坏**：`core/win_acl.py` 只修复 DACL，不轮换 `binding.key`，以免使既有受管备份失效。启动时会对 app-owned 的 app-data 目录树做一次整树重保护；运行期间热路径只验证根目录。
 
 ## 当前边界
 

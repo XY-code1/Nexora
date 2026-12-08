@@ -1,74 +1,224 @@
-"""Private-file permissions for local secrets on Windows and POSIX.
+"""Private-file and private-directory permissions for local secrets.
 
-``os.chmod(path, 0o600)`` is a no-op for Windows DACLs.  On Windows a file can
-therefore inherit (or accumulate) an empty or permissive access list even though
-the Python code asks for owner-only access.  This module applies an explicit
-DACL through ``icacls`` and can repair an existing file whose DACL no longer
-grants the current user access, without rotating or rewriting its contents.
+This module is the single production entry point for local filesystem
+permissions.  ``os.chmod(path, 0o600)`` does not create a Windows DACL, so on
+Windows a file can inherit (or accumulate) an empty or permissive access list
+even though the Python code asks for owner-only access.  Every sensitive local
+object therefore goes through this module, which applies one complete protected
+DACL atomically through the Win32 ``SetFileSecurityW`` API instead of the old
+"remove inheritance, then grant" sequence that could leave an empty DACL behind.
+
+Two rules keep the protection from being undone:
+
+* Directories are protected with ``OICI`` inheritance, so files created later
+  inherit the private DACL instead of the parent directory's inherited access.
+* Protection is re-verified instead of assumed.  :func:`ensure_private_tree`
+  re-walks the whole tree and re-applies the private ACL, so a permissive file
+  added or loosened after the first scan is still caught.  Hot paths use
+  :func:`ensure_private_directory` to verify only the root.
+
+Repairs change only the access control list.  A damaged ``binding.key`` is made
+readable again without rotating or rewriting its bytes, so existing HMAC
+bindings and managed backups stay valid.
+
+Failure semantics are deliberate: the ``secure_*``/``repair_*`` helpers are
+best-effort and report success with a boolean so a cosmetic ACL problem cannot
+stop the local service, while the ``protect_*``/``ensure_*`` helpers raise a
+``RuntimeError`` because callers use them to establish a container they rely on.
 """
 
 from __future__ import annotations
 
+import ctypes
+import logging
 import os
-import shutil
-import subprocess
-import sys
+import stat as stat_module
+import threading
+from ctypes import wintypes
 from pathlib import Path
 
-_SYSTEM_SID = "*S-1-5-18"
-_ADMINISTRATORS_SID = "*S-1-5-32-544"
-_BROAD_SIDS = ("*S-1-1-0", "*S-1-5-11", "*S-1-5-32-545")
-_CREATE_NO_WINDOW = 0x08000000
-_SECURED: set[str] = set()
-_USER_SID: str | None = None
+LOGGER = logging.getLogger("nexora.win_acl")
+
+_SYSTEM_SID = "S-1-5-18"              # NT AUTHORITY\SYSTEM
+_ADMINISTRATORS_SID = "S-1-5-32-544"  # BUILTIN\Administrators
+
+_OWNER_SECURITY_INFORMATION = 0x00000001
+_DACL_SECURITY_INFORMATION = 0x00000004
+_PROTECTED_DACL_SECURITY_INFORMATION = 0x80000000
+
+_REPARSE_POINT = getattr(stat_module, "FILE_ATTRIBUTE_REPARSE_POINT", 0)
+_TREE_LOCK = threading.Lock()
 
 
-def _run_icacls(path: Path, *arguments: str) -> bool:
-    executable = Path(os.environ.get("SYSTEMROOT", r"C:\Windows")) / "System32" / "icacls.exe"
-    if not executable.is_file():
-        found = shutil.which("icacls")
-        if not found:
-            return False
-        executable = Path(found)
-    options = {"capture_output": True, "text": True, "errors": "replace", "timeout": 15}
-    if os.name == "nt":
-        options["creationflags"] = _CREATE_NO_WINDOW
+def _windows_error(action: str) -> RuntimeError:
+    code = ctypes.get_last_error()
+    return RuntimeError(f"{action}失败：WinError {code} ({ctypes.FormatError(code).strip()})")
+
+
+def _current_user_sid() -> str:
+    """Return the current process user's SID through the Win32 token API."""
+    advapi32 = ctypes.WinDLL("advapi32", use_last_error=True)
+    kernel32 = ctypes.WinDLL("kernel32", use_last_error=True)
+    kernel32.GetCurrentProcess.restype = wintypes.HANDLE
+    advapi32.OpenProcessToken.argtypes = [wintypes.HANDLE, wintypes.DWORD, ctypes.POINTER(wintypes.HANDLE)]
+    advapi32.OpenProcessToken.restype = wintypes.BOOL
+    advapi32.GetTokenInformation.argtypes = [
+        wintypes.HANDLE, ctypes.c_int, wintypes.LPVOID, wintypes.DWORD, ctypes.POINTER(wintypes.DWORD)
+    ]
+    advapi32.GetTokenInformation.restype = wintypes.BOOL
+    advapi32.ConvertSidToStringSidW.argtypes = [wintypes.LPVOID, ctypes.POINTER(wintypes.LPWSTR)]
+    advapi32.ConvertSidToStringSidW.restype = wintypes.BOOL
+    kernel32.LocalFree.argtypes = [wintypes.HLOCAL]
+    kernel32.LocalFree.restype = wintypes.HLOCAL
+    kernel32.CloseHandle.argtypes = [wintypes.HANDLE]
+    kernel32.CloseHandle.restype = wintypes.BOOL
+    token = wintypes.HANDLE()
+    if not advapi32.OpenProcessToken(kernel32.GetCurrentProcess(), 0x0008, ctypes.byref(token)):
+        raise _windows_error("读取当前 Windows token")
     try:
-        completed = subprocess.run([str(executable), str(path), *arguments], **options)
-    except (OSError, subprocess.SubprocessError):
-        return False
-    return completed.returncode == 0
+        size = wintypes.DWORD()
+        advapi32.GetTokenInformation(token, 1, None, 0, ctypes.byref(size))
+        if ctypes.get_last_error() != 122 or not size.value:
+            raise _windows_error("读取当前 Windows SID 大小")
+        buffer = ctypes.create_string_buffer(size.value)
+        if not advapi32.GetTokenInformation(token, 1, buffer, size, ctypes.byref(size)):
+            raise _windows_error("读取当前 Windows SID")
+
+        class SidAndAttributes(ctypes.Structure):
+            _fields_ = [("sid", wintypes.LPVOID), ("attributes", wintypes.DWORD)]
+
+        user = ctypes.cast(buffer, ctypes.POINTER(SidAndAttributes)).contents
+        text = wintypes.LPWSTR()
+        if not advapi32.ConvertSidToStringSidW(user.sid, ctypes.byref(text)):
+            raise _windows_error("格式化当前 Windows SID")
+        try:
+            return text.value
+        finally:
+            kernel32.LocalFree(text)
+    finally:
+        kernel32.CloseHandle(token)
 
 
 def current_user_sid() -> str | None:
     """Return the current process user's SID, or ``None`` when unavailable."""
-    global _USER_SID
-    if _USER_SID is not None:
-        return _USER_SID or None
     if os.name != "nt":
-        _USER_SID = ""
         return None
-    executable = Path(os.environ.get("SYSTEMROOT", r"C:\Windows")) / "System32" / "whoami.exe"
-    if not executable.is_file():
-        _USER_SID = ""
-        return None
-    options = {"capture_output": True, "text": True, "errors": "replace", "timeout": 15}
-    options["creationflags"] = _CREATE_NO_WINDOW
     try:
-        completed = subprocess.run([str(executable), "/user", "/fo", "csv", "/nh"], **options)
-    except (OSError, subprocess.SubprocessError):
-        _USER_SID = ""
+        return _current_user_sid()
+    except (RuntimeError, OSError, AttributeError):
         return None
-    if completed.returncode != 0:
-        _USER_SID = ""
-        return None
-    # Example: "LAPTOP\zy","S-1-5-21-...-1001"
-    for value in completed.stdout.replace('"', " ").replace(",", " ").split():
-        if value.startswith("S-1-"):
-            _USER_SID = value
-            return value
-    _USER_SID = ""
-    return None
+
+
+def _reject_reparse_point(path: Path) -> None:
+    """Refuse links and junctions so ACL changes can never escape the tree."""
+    try:
+        info = path.lstat()
+    except OSError:
+        return
+    if os.name == "nt":
+        if _REPARSE_POINT and info.st_file_attributes & _REPARSE_POINT:
+            raise RuntimeError(f"私有路径包含不受支持的链接或重解析点：{path}")
+    elif stat_module.S_ISLNK(info.st_mode):
+        raise RuntimeError(f"私有路径包含不受支持的链接：{path}")
+
+
+def _protect(path: Path, *, directory: bool = False) -> None:
+    """Apply the private ACL atomically, raising ``RuntimeError`` on failure."""
+    _reject_reparse_point(path)
+    if os.name != "nt":
+        try:
+            os.chmod(path, 0o700 if directory else 0o600)
+        except OSError as exc:
+            raise RuntimeError(f"无法保护本地私有路径：{path}（{exc.strerror or exc}）") from exc
+        return
+    sid = _current_user_sid()
+    if not sid:
+        raise RuntimeError("无法读取当前 Windows 用户 SID。")
+    inheritance = "OICI" if directory else ""
+    sddl = (
+        f"O:{sid}D:P(A;{inheritance};FA;;;{sid})"
+        f"(A;{inheritance};FA;;;{_SYSTEM_SID})(A;{inheritance};FA;;;{_ADMINISTRATORS_SID})"
+    )
+    advapi32 = ctypes.WinDLL("advapi32", use_last_error=True)
+    kernel32 = ctypes.WinDLL("kernel32", use_last_error=True)
+    advapi32.ConvertStringSecurityDescriptorToSecurityDescriptorW.argtypes = [
+        wintypes.LPCWSTR, wintypes.DWORD, ctypes.POINTER(wintypes.LPVOID), ctypes.POINTER(wintypes.DWORD)
+    ]
+    advapi32.ConvertStringSecurityDescriptorToSecurityDescriptorW.restype = wintypes.BOOL
+    advapi32.SetFileSecurityW.argtypes = [wintypes.LPCWSTR, wintypes.DWORD, wintypes.LPVOID]
+    advapi32.SetFileSecurityW.restype = wintypes.BOOL
+    kernel32.LocalFree.argtypes = [wintypes.HLOCAL]
+    kernel32.LocalFree.restype = wintypes.HLOCAL
+    descriptor = wintypes.LPVOID()
+    if not advapi32.ConvertStringSecurityDescriptorToSecurityDescriptorW(
+        sddl, 1, ctypes.byref(descriptor), None
+    ):
+        raise _windows_error("创建私有 Windows DACL")
+    try:
+        # The full protected DACL is applied in one call; there is no temporary
+        # inheritance-removal state that can lock out the current user.
+        if not advapi32.SetFileSecurityW(
+            str(path),
+            _OWNER_SECURITY_INFORMATION | _DACL_SECURITY_INFORMATION | _PROTECTED_DACL_SECURITY_INFORMATION,
+            descriptor,
+        ):
+            raise _windows_error(f"保护敏感路径 {path}")
+    finally:
+        kernel32.LocalFree(descriptor)
+
+
+def protect_private_path(path: Path, *, directory: bool = False) -> Path:
+    """Allow only the current user, SYSTEM and Administrators full control."""
+    target = Path(os.path.abspath(path.expanduser()))
+    _protect(target, directory=directory)
+    return target
+
+
+def ensure_private_directory(path: Path) -> Path:
+    """Create ``path`` and protect it with inherited owner-only access."""
+    target = Path(os.path.abspath(path.expanduser()))
+    target.mkdir(parents=True, exist_ok=True)
+    _protect(target, directory=True)
+    return target
+
+
+def _verify_tree(target: Path) -> None:
+    _protect(target, directory=True)
+    try:
+        with os.scandir(target) as iterator:
+            entries = list(iterator)
+    except OSError as exc:
+        raise RuntimeError(f"无法枚举私有目录：{target}（{exc.strerror or exc}）") from exc
+    for entry in entries:
+        child = Path(entry.path)
+        _reject_reparse_point(child)
+        try:
+            if entry.is_dir(follow_symlinks=False):
+                _verify_tree(child)
+            else:
+                _protect(child)
+        except RuntimeError:
+            try:
+                child.lstat()
+            except FileNotFoundError:
+                # The child disappeared between enumeration and protection.
+                # Any other error means it still exists and must be protected.
+                continue
+            raise
+
+
+def ensure_private_tree(path: Path) -> Path:
+    """Create and re-verify an app-owned private hierarchy.
+
+    The whole tree is re-protected on every call, so a permissive file added or
+    loosened after the first scan is still caught.  Hot paths should use
+    :func:`ensure_private_directory` to verify only the root.
+    """
+    target = Path(os.path.abspath(path.expanduser()))
+    target.mkdir(parents=True, exist_ok=True)
+    with _TREE_LOCK:
+        _verify_tree(target)
+    return target
 
 
 def _readable(path: Path) -> bool:
@@ -80,70 +230,50 @@ def _readable(path: Path) -> bool:
         return False
 
 
-def _apply_windows_dacl(path: Path) -> bool:
-    sid = current_user_sid()
-    if not sid:
-        return False
-    path = path.resolve()
-    if not _run_icacls(path, "/inheritance:r"):
-        # An empty protected DACL is exactly the failure mode this repairs; the
-        # owner can still replace it even when the first call reports an error.
-        pass
-    for broad_sid in _BROAD_SIDS:
-        _run_icacls(path, "/remove:d", broad_sid)
-    for trusted_sid in (_SYSTEM_SID, _ADMINISTRATORS_SID):
-        _run_icacls(path, "/remove:d", trusted_sid)
-    _run_icacls(path, "/remove:d", f"*{sid}")
-    granted = _run_icacls(
-        path,
-        "/grant:r",
-        f"{_SYSTEM_SID}:(F)",
-        f"{_ADMINISTRATORS_SID}:(F)",
-        f"*{sid}:(F)",
-    )
-    if not granted:
-        return False
-    _SECURED.add(str(path))
-    return _readable(path)
-
-
 def secure_private_file(path: Path) -> bool:
     """Restrict ``path`` to the current user, SYSTEM and Administrators.
 
     Returns ``True`` when permissions were applied and the file is readable.
-    Failures are reported as ``False`` instead of raising so a cosmetic ACL
-    problem cannot prevent the local service from starting.  Callers that must
-    read the file use :func:`read_private_bytes`, which raises a clear error.
+    This helper never raises: a cosmetic ACL problem must not prevent the local
+    service from starting.  Callers that require the file use
+    :func:`read_private_bytes`, which raises a clear error.
     """
     path = path.expanduser()
     if not path.is_file():
         return False
-    if os.name != "nt":
-        try:
-            os.chmod(path, 0o600)
-        except OSError:
-            return False
-        return _readable(path)
-    if str(path.resolve()) in _SECURED:
-        return True
-    return _apply_windows_dacl(path)
+    try:
+        _protect(path)
+    except (RuntimeError, OSError) as exc:
+        LOGGER.warning("无法保护本地安全文件 %s：%s", path, exc)
+        return False
+    return _readable(path)
 
 
 def repair_private_file(path: Path) -> bool:
-    """Repair a Windows DACL that no longer permits the current user to read."""
+    """Repair a Windows DACL that no longer permits the current user to read.
+
+    Only the access list changes; the bytes are never rotated or rewritten.
+    """
     path = path.expanduser()
     if not path.is_file():
         return False
-    if os.name != "nt":
-        return secure_private_file(path)
-    _SECURED.discard(str(path.resolve()))
-    return _apply_windows_dacl(path)
+    try:
+        _protect(path)
+    except (RuntimeError, OSError) as exc:
+        LOGGER.warning("无法修复本地安全文件 %s：%s", path, exc)
+        return False
+    return _readable(path)
 
 
 def create_private_file(path: Path, data: bytes) -> None:
     """Create ``path`` exclusively with owner-only permissions."""
     path = path.expanduser()
     path.parent.mkdir(parents=True, exist_ok=True)
+    if os.name == "nt":
+        # Protect the parent first so the exclusive create inherits a private
+        # DACL.  A failure here must stop creation instead of letting the
+        # payload land under a permissive ACL until secure_private_file runs.
+        ensure_private_directory(path.parent)
     try:
         descriptor = os.open(path, os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o600)
     except FileExistsError:
@@ -212,13 +342,12 @@ def ensure_private_file(path: Path, data: bytes) -> None:
 __all__ = [
     "create_private_file",
     "current_user_sid",
+    "ensure_private_directory",
     "ensure_private_file",
+    "ensure_private_tree",
+    "protect_private_path",
     "read_private_bytes",
     "repair_private_file",
     "secure_private_file",
     "write_private_file",
 ]
-
-
-if sys.platform != "win32":  # pragma: no cover - documentation helper
-    _CREATE_NO_WINDOW = 0

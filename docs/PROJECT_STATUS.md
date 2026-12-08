@@ -19,7 +19,7 @@ topbar, concepts, settings, and every page body. Both directions are covered by 
 
 ## Capability status
 
-- **Implemented:** Vault create/validate/register/restart-switch, resident external-edit monitoring, memory lifecycle, profile, conversational onboarding, monthly reflection, Human 3.0, Growth, Security Center, AI Connections, provider authorization, import, managed backups, Git history/restore, GitHub Device Flow/private verification, Windows launcher and installer build/smoke automation, native desktop window host, Windows ACL repair, Settings page, concept map, full UI localisation.
+- **Implemented:** Vault create/validate/register/restart-switch, resident external-edit monitoring, memory lifecycle, profile, conversational onboarding, monthly reflection, Human 3.0, Growth, Security Center, AI Connections, provider authorization, import, managed backups, Git history/restore, GitHub Device Flow/private verification, Windows launcher and installer build/smoke automation, native desktop window host, unified Windows ACL hardening (atomic protected DACL, directory trees, damage repair), Settings page, concept map, full UI localisation.
 - **Partial or deliberately limited:** Obsidian is an optional file editor rather than a required plugin; MCP currently exposes Tools but not Resources/Prompts; provider support is limited to the implemented adapters; scheduled backup is not implemented.
 - **Release-hardening work:** real NTFS ACL / multi-user evidence, clean-VM installer acceptance, local Playwright environment validation, real MCP client matrix, rebuilt installer verification, and final release documentation.
 
