@@ -6,13 +6,13 @@ import { useT } from '../i18n'
 import { StateBlock } from './StateBlocks'
 
 type Format = 'markdown' | 'json'
-type Props = { client: ApiClient; onImported?: () => void; context?: 'workspace' | 'onboarding'; onContinue?: () => void; onSkip?: () => void; onBusyChange?: (busy: boolean) => void }
+type Props = { client: ApiClient; onImported?: () => void; context?: 'workspace' | 'onboarding' | 'capture'; onDirty?: (dirty: boolean) => void; onContinue?: () => void; onSkip?: () => void; onBusyChange?: (busy: boolean) => void }
 
 function sampleContent(format: Format, t: (key: string) => string): string {
   return format === 'markdown' ? t('import.sampleMd') : t('import.sampleJson')
 }
 
-export default function ImportFlow({ client, onImported, context = 'workspace', onContinue, onSkip, onBusyChange }: Props) {
+export default function ImportFlow({ client, onImported, onDirty, context = 'workspace', onContinue, onSkip, onBusyChange }: Props) {
   const t = useT()
   const [format, setFormat] = useState<Format>('markdown')
   const [content, setContent] = useState('')
@@ -58,8 +58,14 @@ export default function ImportFlow({ client, onImported, context = 'workspace', 
     if (!items.length) return
     changeBusy('commit'); setError('')
     try {
-      const imported = await client.importCommit(items.map((item) => ({ type: item.type, subject: item.subject, content: item.content })), source.trim() || 'local-import')
+      const imported = await client.importCommit(items.map((item) => ({ type: item.type, subject: item.subject, content: item.content })), source.trim() || (context === 'capture' ? 'quick-note' : 'local-import'))
+      if (context === 'capture' && !imported.created.length) {
+        reset()
+        setError([t('desk.notSaved'), ...imported.skipped.map(item => item.reason)].join(' '))
+        return
+      }
       setResult(imported)
+      onDirty?.(false)
       if (imported.created.length) onImported?.()
     }
     catch (reason) { setError(reason instanceof Error ? reason.message : t('import.importFailed')) }
@@ -72,13 +78,19 @@ export default function ImportFlow({ client, onImported, context = 'workspace', 
   return <div className={`import-flow import-flow-${context}`}>
     {error && <div className="backup-message error" role="alert"><Warning /><span>{error}</span><button className="text-button" onClick={() => setError('')}>{t('import.dismissError')}</button></div>}
     {!result && <>
-      <section className="import-input" aria-label={t('import.inputLabel')}>
+      {context === 'capture' ? !preview && <div className="note-editor">
+        <textarea aria-label={t('desk.write')} placeholder={t('desk.prompt')} value={content}
+          disabled={Boolean(busy)} onChange={e => { setContent(e.target.value); onDirty?.(!!e.target.value.trim()); reset() }} />
+        <button className="primary-action" disabled={!!busy || !content.trim()} onClick={() => void runPreview()}>
+          {busy ? t('import.parsing') : t('import.preview')} <ArrowRight size={18} />
+        </button>
+      </div> : <section className="import-input" aria-label={t('import.inputLabel')}>
         <div className="import-formats" role="group" aria-label={t('import.formatLabel')}>{(['markdown', 'json'] as Format[]).map((key) => <button key={key} disabled={Boolean(busy)} className={format === key ? 'active' : ''} aria-pressed={format === key} onClick={() => { setFormat(key); reset() }}>{key === 'markdown' ? 'Markdown' : 'JSON'}</button>)}</div>
         <label className="import-source">{t('import.sourceLabel')}<input disabled={Boolean(busy)} aria-label={t('import.sourceAria')} value={source} onChange={(event) => { setSource(event.target.value); reset() }} placeholder={t('import.sourcePlaceholder')} /></label>
         <textarea disabled={Boolean(busy)} aria-label={t('import.contentAria')} value={content} onChange={(event) => { setContent(event.target.value); reset() }} placeholder={format === 'markdown' ? t('import.contentPlaceholderMd') : t('import.contentPlaceholderJson')} spellCheck={false} />
         <div className="import-actions"><button className="secondary-action" onClick={() => fileRef.current?.click()} disabled={Boolean(busy)}><CloudArrowUp size={16} />{t('import.chooseFile')}</button>{context === 'workspace' && <button className="text-button" onClick={() => { setContent(sampleContent(format, t)); reset() }} disabled={Boolean(busy)}>{t('import.fillSample')}</button>}<button className="primary-action" onClick={() => void runPreview()} disabled={Boolean(busy) || !content.trim()}>{busy === 'preview' ? t('import.parsing') : t('import.preview')}</button></div>
         <input ref={fileRef} disabled={Boolean(busy)} type="file" accept=".md,.markdown,.json,.txt" className="sr-only" onChange={(event) => void handleFile(event)} />
-      </section>
+      </section>}
       {preview && <section className="import-preview" aria-label={t('import.previewLabel')}>
         <header><div><p className="eyebrow">PREVIEW / CONFIRM REQUIRED</p><h3>{t('import.confirmTitle')}</h3></div><span>{t('import.readyCount', { ready: preview.summary.ready, total: preview.summary.total })}</span></header>
         <p className="import-hint">{t('import.hint')}</p>
@@ -90,7 +102,7 @@ export default function ImportFlow({ client, onImported, context = 'workspace', 
     {result && <section className="import-result" aria-label={t('import.resultLabel')}>
       <StateBlock tone="success" icon={<CheckCircle size={22} />} title={t('import.doneTitle', { count: result.created.length })} description={t('import.doneDetail')} />
       {result.skipped.length > 0 && <div className="import-skipped"><h4>{t('import.skippedTitle', { count: result.skipped.length })}</h4><ul>{result.skipped.map((item, index) => <li key={index}><span className="import-type">{item.type}</span>{item.subject && <strong>{item.subject}</strong>}<span>{item.reason}</span></li>)}</ul></div>}
-      <div className="import-actions"><button className="secondary-action" onClick={() => { reset(); setContent(''); setSource('') }}>{t('import.continue')}</button><button className="primary-action" onClick={onContinue ?? (() => { window.location.hash = '#/memory-review' })}>{context === 'onboarding' ? t('import.continueSetup') : t('import.goReview')}<ArrowRight size={16} /></button></div>
+      <div className="import-actions"><button className="secondary-action" onClick={() => { reset(); setContent(''); setSource('') }}>{context === 'capture' ? t('desk.another') : t('import.continue')}</button><button className="primary-action" onClick={onContinue ?? (() => { window.location.hash = '#/memory-review' })}>{context === 'onboarding' ? t('import.continueSetup') : t('import.goReview')}<ArrowRight size={16} /></button></div>
     </section>}
   </div>
 }

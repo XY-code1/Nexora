@@ -22,7 +22,6 @@ import AIConnectionsPage from './AIConnectionsPage'
 import FirstRunWizard from './FirstRunWizard'
 import { clearOnboardingDraft, hasBoundOnboardingDraft, hasOnboardingDraft, hasOnboardingDraftForVault, onboardingHash, readOnboardingStep, stepFromHash } from './onboarding/OnboardingState'
 import { LoadingState } from './components/StateBlocks'
-import relationshipMap from './assets/relationship-map.webp'
 import { LANGUAGES, localizedError, translate, useLanguage, useT } from './i18n'
 import type { Language } from './i18n'
 import './App.css'
@@ -715,9 +714,9 @@ function App() {
           {view === 'connections' && client && <AIConnectionsPage client={client} />}
           {view === 'providers' && client && <ProviderAuthPage client={client} />}
         </>}
-        {view === 'profile' && <ProfilePage pending={memoryStats.pendingReview} onImport={() => void openView('import')} value={profileView} loading={visualLoading === 'profile'} relationshipMap={relationshipMap} onReview={() => void openView('review')} onTimeline={() => void openView('timeline')} />}
+        {view === 'profile' && <ProfilePage pending={memoryStats.pendingReview} onImport={() => void openView('import')} value={profileView} loading={visualLoading === 'profile'} onGraph={() => void openView('graph')} onReview={() => void openView('review')} onTimeline={() => void openView('timeline')} />}
         {view === 'privacy' && <SecurityCenterPage value={securityView} loading={visualLoading === 'privacy'} saving={saving} credential={clientCredential} onAuthorize={authorizeSecurityClient} onScopes={updateSecurityScopes} onRevoke={revokeSecurityClient} onQuery={querySecurityEvents} onClearCredential={() => setClientCredential('')} />}
-        {view === 'overview' && client && <OverviewPage client={client} onNavigate={(next) => void openView(next)} onConcepts={() => setConceptOpen(true)} refreshKey={vaultEpoch} />}
+        {view === 'overview' && client && <OverviewPage client={client} onImported={() => void loadCandidates()} onNavigate={(next) => void openView(next)} onConcepts={() => setConceptOpen(true)} refreshKey={vaultEpoch} />}
         {view === 'settings' && client && <SettingsPage client={client} language={language} onLanguage={changeLanguage} highContrast={highContrast} onHighContrast={setHighContrast} onOpenConcepts={() => setConceptOpen(true)} onNavigate={(next) => void openView(next)} />}
       </div>
     </section>
@@ -738,7 +737,7 @@ function App() {
 
 function Loading() { const t = useT(); return <LoadingState label={t('app.readingProfile')} /> }
 
-function ProfilePage({ pending, onImport, value, loading, relationshipMap, onReview, onTimeline }: { pending: number; onImport: () => void; value: ProfileOverview | null; loading: boolean; relationshipMap: string; onReview: () => void; onTimeline: () => void }) {
+function ProfilePage({ pending, onImport, value, loading, onGraph, onReview, onTimeline }: { pending: number; onImport: () => void; value: ProfileOverview | null; loading: boolean; onGraph: () => void; onReview: () => void; onTimeline: () => void }) {
   const t = useT()
   if (loading || !value) return <Loading />
   if (!value.protected && !value.sections.some(section => section.items.length)) {
@@ -759,13 +758,14 @@ function ProfilePage({ pending, onImport, value, loading, relationshipMap, onRev
         <div className="profile-summary"><span className="profile-avatar"><UserCircle size={42} weight="duotone" /></span><div><p className="eyebrow">PROFILE SUMMARY</p><h3>{t('app.profileSummary')}</h3><p>{t('app.profileSummaryHint')}</p></div><button className="secondary-action" onClick={onTimeline}>{t('app.viewLifecycle')}</button></div>
         <div className="profile-sections">{value.sections.map((section) => <article key={section.title}><span className="section-icon"><Sparkle size={20} /></span><div><h3>{section.title}</h3>{section.items.length ? <ul>{section.items.map((item) => <li key={item}>{item}</li>)}</ul> : <p className="muted">{t('app.notFilled')}</p>}</div></article>)}</div>
       </section>
-      <aside className={`relationship-panel ${value.hasConfirmedMemories ? '' : 'inactive'}`}>
-        <div><p className="eyebrow">RELATIONSHIP MAP</p><h3>{t('app.relationshipMap')}</h3><p>{t('app.relationshipHint')}</p></div>
-        {/* 图谱是固定的视觉框架，不代表具体的人际关系；没有已确认记忆时整体淡出并给出明确空状态。 */}
-        <img src={relationshipMap} alt={t('app.relationshipAlt')} />
-        <div className="relationship-empty"><Network size={20} /><span>{value.hasConfirmedMemories ? t('app.hasConfirmed') : t('app.noConfirmed')}</span></div>
+      <aside className="profile-paths">
+        <h3>{t('app.nextAction')}</h3>
+        <p>{t('app.confirmFirstHint')}</p>
+        <button className="primary-action" onClick={pending ? onReview : onImport}>
+          {pending ? t('app.goReview') : t('nav.import')}
+        </button>
+        <button className="desk-link" onClick={onGraph}><Network size={20} />{t('nav.graph')}</button>
       </aside>
-      <aside className="profile-inspector"><p className="eyebrow">NEXT ACTION</p><h3>{value.sections.length ? t('app.nextAction') : t('app.firstLongTerm')}</h3><p>{value.sections.length ? t('app.nextActionHint') : t('app.firstLongTermHint')}</p><button className="primary-action" onClick={onReview}><Stack size={18} />{t('app.goReview')}</button><hr /><h3>{t('app.confirmFirst')}</h3><p>{t('app.confirmFirstHint')}</p><hr /><h3>{t('app.localFirst')}</h3><p>{t('app.localFirstHint')}</p></aside>
     </div>}
   </section>
 }

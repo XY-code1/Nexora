@@ -42,3 +42,12 @@ test('Memory Space follows the English language resource', async ({ page }) => {
   await expect(page.getByRole('heading', { name: 'How your memory evolved' })).toBeVisible()
 })
 
+
+test('empty graph search can be reset without losing the session', async ({ page }) => {
+  await openMemory(page)
+  await page.getByPlaceholder('搜索记忆或主题').fill('nonexistent-synthetic-query-9891')
+  await expect(page.getByText('没有匹配的记忆')).toBeVisible()
+  await page.getByRole('button', { name: '清除筛选' }).click()
+  await expect(page.getByPlaceholder('搜索记忆或主题')).toHaveValue('')
+  await expect(page.getByText('没有匹配的记忆')).toHaveCount(0)
+})

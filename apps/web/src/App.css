@@ -480,12 +480,9 @@ html.high-contrast .topbar,html.high-contrast .sidebar{border-color:rgba(255,255
 .desk h2,.profile-start h2 { margin:0; font-size:1.18rem; font-weight:600 }
 .desk-focus h2,.profile-start h2 { font-size:clamp(1.7rem,2.6vw,2.55rem); letter-spacing:-.03em; line-height:1.3; text-wrap:balance }
 .desk .primary-action,.profile-start .primary-action { background:#66e5ec; color:#071925; padding:0 22px; border:0; min-height:48px; border-radius:14px; font-weight:650 }
-.desk button:not(.primary-action),.desk-link { background:none; border:none; padding:0; color:#a9c3dd; min-height:44px; font-size:.88rem }
-.desk button:not(.primary-action):hover,.desk-link:hover { color:#6aeff7 }
+.desk button:not(.primary-action, dialog *, .note-trigger),.desk-link { background:none; border:none; padding:0; color:#a9c3dd; min-height:44px; font-size:.88rem }
+.desk button:not(.primary-action, dialog *, .note-trigger):hover,.desk-link:hover { color:#6aeff7 }
 .desk .desk-orbit { position:relative; justify-self:center; width:min(100%,310px); min-height:0 }
-.desk-orbit img { width:100%; display:block; transition:transform .45s ease; mask-image:radial-gradient(ellipse,#000 38%,transparent 72%) }
-.desk-orbit:hover img { transform:scale(1.06) rotate(9deg) }
-.desk-orbit span { justify-content:center; margin-top:4px }
 .desk-columns { align-items:start; padding:28px 0 }
 .desk header,.desk-row,.desk li { display:flex; flex-wrap:wrap; align-items:center; justify-content:space-between; gap:8px }
 .desk-counts { gap:32px; margin:16px 0 }
@@ -506,14 +503,10 @@ html.high-contrast .topbar,html.high-contrast .sidebar{border-color:rgba(255,255
   .desk-focus,.desk-columns { grid-template-columns:minmax(0,1fr) }
   .desk-focus { background:none; gap:12px }
   .desk .desk-orbit { grid-row:1; width:150px }
-  .desk-orbit span { margin:0 }
+
   .app-stage .topbar { gap:4px }
   .topbar-actions { gap:3px }
   .desk-columns { padding:18px 0 }
-}
-@media(prefers-reduced-motion:reduce) {
-  .desk-orbit img { transition:none }
-  .desk-orbit:hover img { transform:none }
 }
 
 .sidebar-footer .concept-link{margin:0;font-size:.78rem}
@@ -551,3 +544,32 @@ html.high-contrast .topbar,html.high-contrast .sidebar{border-color:rgba(255,255
 .import-flow-onboarding{display:grid;gap:18px;max-width:920px}.import-flow-onboarding .import-input,.import-flow-onboarding .import-preview,.import-flow-onboarding .import-result{border-color:rgba(151,166,192,.15);background:rgba(13,18,25,.92)}.first-run-import-skip{display:flex;justify-content:center}.first-run-step-import .first-run-content{margin-top:36px}.first-run-data .data-branches{grid-template-columns:repeat(2,minmax(0,1fr))}.first-run-data .data-branches>div:last-child{grid-column:1/-1}
 @media(max-width:800px){.first-run-data .data-branches{grid-template-columns:1fr}.first-run-data .data-branches>div:last-child{grid-column:auto}.import-flow-onboarding .import-actions{align-items:stretch;flex-direction:column}.import-flow-onboarding .import-actions>*{width:100%;margin-left:0!important}}
 .graph-stage .react-flow__controls{overflow:hidden;border:1px solid rgba(125,153,207,.2);border-radius:10px;box-shadow:none}.graph-stage .react-flow__controls-button{border:0;border-bottom:1px solid rgba(125,153,207,.16);background:#101b2e;color:#b9cae1}.graph-stage .react-flow__controls-button:hover{background:#17263d}.graph-stage .react-flow__controls-button svg{fill:currentColor}
+
+.desk-actions,.graph-result { display:flex; flex-wrap:wrap; gap:16px; align-items:center }
+.desk .desk-actions .note-trigger { min-height:46px; border:1px solid var(--border-subtle); padding:0 12px; border-radius:12px; background:#152338; color:#d2e4f7 }
+.desk .desk-orbit { transition:transform .28s; border-radius:50%; width:min(100%,242px) }
+.desk-orbit:active { transform:scale(.94) }
+.intelligence-core { display:block; width:100%; aspect-ratio:1; border-radius:50%;
+  background:radial-gradient(circle at 34% 23%,#bcfaff65,transparent 19%),
+    radial-gradient(circle at 50% 50%,#090e24 18%,#4023a24a 39%,#68dffd55 51%,#8061ee26 53%,transparent 70%) }
+.note-modal { width:min(570px,94vw); padding:clamp(18px,4vw,32px); background:#101a2b; color:var(--text-primary);
+  border:1px solid #30435d; border-radius:22px; max-height:88dvh; overflow:auto }
+.note-modal::backdrop { background:#040913bb; backdrop-filter:blur(8px) }
+.note-modal header button { width:44px; height:44px; border:0; background:none; color:#cbdaeb; font-size:26px }
+.note-modal .intelligence-core { width:52px; margin:auto }
+.note-editor { display:grid; gap:16px }
+.note-editor textarea { width:100%; min-height:160px; resize:vertical; padding:18px; color:#edf6ff;
+  font:inherit; line-height:1.7; background:#091220; border:1px solid #405878; border-radius:14px }
+.note-editor textarea::placeholder { color:#92a6c3 }
+.note-editor button { justify-self:end }
+.note-modal .primary-action:disabled { opacity:.55; cursor:not-allowed }
+.profile-page .profile-layout { grid-template-columns:minmax(0,1fr) minmax(210px,30%); align-items:start }
+.profile-paths { padding:0 18px; border-left:1px solid var(--border-subtle) }
+.profile-paths p { line-height:1.7; color:#afc3db }
+.profile-paths .desk-link { margin-top:12px }
+.graph-result { color:#b7c9df; justify-content:space-between }
+.graph-stage .focused .react-flow__edge-path { stroke:#64f3ff; stroke-width:3 }
+.graph-stage .dimmed { opacity:.2 }
+@media(max-width:960px) { .profile-page .profile-layout { grid-template-columns:minmax(0,1fr) } }
+@media(max-width:700px) { .desk .desk-orbit { width:136px } }
+@media(prefers-reduced-motion:reduce) { .desk .desk-orbit { transition:none; transform:none } }

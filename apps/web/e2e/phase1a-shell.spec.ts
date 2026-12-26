@@ -45,3 +45,41 @@ for (const viewport of [
     await page.screenshot({ path: resolve(shots, `${viewport.name}-overview.png`), fullPage: true })
   })
 }
+
+test.describe('temporary capture data', () => {
+  test.afterEach(async ({ request }) => {
+    // Restore the shared synthetic Inbox, just like the first-run import spec.
+    expect((await request.post('/__e2e/first-run/complete')).ok()).toBeTruthy()
+  })
+  test('quick note previews locally, saves as a candidate and opens review', async ({ page }) => {
+    await connect(page)
+    await page.locator('.note-trigger').click()
+    const dialog = page.getByRole('dialog', { name: '随手记' })
+    await dialog.getByRole('textbox').fill('我喜欢在早晨整理读书笔记。')
+    await page.screenshot({ path: resolve(shots, 'quick-note.png') })
+    await dialog.getByRole('button', { name: '预览', exact: true }).click()
+    await expect(dialog.getByText('确认要导入的条目')).toBeVisible()
+    await dialog.getByRole('button', { name: '导入 1 条候选' }).click()
+    await expect(dialog.getByText('已导入 1 条候选记忆')).toBeVisible()
+    await dialog.getByRole('button', { name: '前往记忆审核' }).click()
+    await expect(page.getByRole('complementary', { name: '候选记忆列表' })).toContainText('我喜欢在早晨整理读书笔记。')
+  })
+})
+
+test('quick note retains the draft if every candidate is skipped at commit', async ({ page }) => {
+  await connect(page)
+  await page.route('**/api/v1/imports', route => route.fulfill({
+    json: { data: { created: [], skipped: [{ type: 'note', subject: '', reason: 'duplicate' }] } },
+  }))
+  await page.locator('.note-trigger').click()
+  const dialog = page.getByRole('dialog', { name: '随手记' })
+  const note = '这是一条需要保留的测试笔记。'
+  await dialog.getByRole('textbox').fill(note)
+  await dialog.getByRole('button', { name: '预览', exact: true }).click()
+  await dialog.getByRole('button', { name: '导入 1 条候选' }).click()
+  await expect(dialog.getByRole('alert')).toContainText('未创建候选记忆')
+  await expect(dialog.getByRole('textbox')).toHaveValue(note)
+  page.once('dialog', prompt => prompt.dismiss())
+  await dialog.getByRole('button', { name: '关闭随手记' }).click()
+  await expect(dialog.getByRole('textbox')).toHaveValue(note)
+})

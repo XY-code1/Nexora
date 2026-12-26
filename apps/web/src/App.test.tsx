@@ -196,7 +196,7 @@ describe('review workspace', () => {
     fireEvent.click(screen.getByRole('button', { name: '个人档案' }))
     await screen.findByText('先给结论')
     expect(screen.getByText('确认边界已启用')).toBeInTheDocument()
-    expect(screen.getByRole('img', { name: /全息关系图谱的视觉框架/ })).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: '知识图谱' })).toBeInTheDocument()
     fireEvent.click(screen.getByRole('button', { name: '记忆' }))
     await waitFor(() => expect(document.querySelector('.relationship-proof')).toHaveTextContent('明确 tags 关系'))
     fireEvent.click(screen.getByRole('button', { name: '记忆时间线' }))
