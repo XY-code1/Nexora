@@ -6,13 +6,13 @@ import { useT } from '../i18n'
 import { StateBlock } from './StateBlocks'
 
 type Format = 'markdown' | 'json'
-type Props = { client: ApiClient; context?: 'workspace' | 'onboarding'; onContinue?: () => void; onSkip?: () => void; onBusyChange?: (busy: boolean) => void }
+type Props = { client: ApiClient; onImported?: () => void; context?: 'workspace' | 'onboarding'; onContinue?: () => void; onSkip?: () => void; onBusyChange?: (busy: boolean) => void }
 
 function sampleContent(format: Format, t: (key: string) => string): string {
   return format === 'markdown' ? t('import.sampleMd') : t('import.sampleJson')
 }
 
-export default function ImportFlow({ client, context = 'workspace', onContinue, onSkip, onBusyChange }: Props) {
+export default function ImportFlow({ client, onImported, context = 'workspace', onContinue, onSkip, onBusyChange }: Props) {
   const t = useT()
   const [format, setFormat] = useState<Format>('markdown')
   const [content, setContent] = useState('')
@@ -57,7 +57,11 @@ export default function ImportFlow({ client, context = 'workspace', onContinue, 
     const items = preview.items.filter((item) => selected.has(item.index) && item.status === 'ready')
     if (!items.length) return
     changeBusy('commit'); setError('')
-    try { setResult(await client.importCommit(items.map((item) => ({ type: item.type, subject: item.subject, content: item.content })), source.trim() || 'local-import')) }
+    try {
+      const imported = await client.importCommit(items.map((item) => ({ type: item.type, subject: item.subject, content: item.content })), source.trim() || 'local-import')
+      setResult(imported)
+      if (imported.created.length) onImported?.()
+    }
     catch (reason) { setError(reason instanceof Error ? reason.message : t('import.importFailed')) }
     finally { changeBusy('') }
   }

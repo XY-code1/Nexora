@@ -139,6 +139,7 @@ describe('review workspace', () => {
     // 拒绝原因必须随请求体提交（按端点路由后不再依赖调用顺序）。
     const rejectCall = spy.mock.calls.find(([, init]) => String(init?.method ?? 'GET').toUpperCase() === 'POST')
     expect(JSON.stringify(rejectCall?.[1]?.body)).toContain('不是长期信息')
+    fireEvent.click(screen.getByLabelText('连接与退出'))
     fireEvent.click(screen.getByRole('button', { name: '断开连接' }))
     expect(screen.getByRole('button', { name: '连接审核空间' })).toBeInTheDocument()
   })
@@ -170,8 +171,9 @@ describe('review workspace', () => {
     window.history.replaceState(null, '', '/#token=launcher-token')
 
     render(<App />)
-    await screen.findByText('你的本地优先个人智能空间')
+    await screen.findByText('最近的记忆变化')
     expect(window.location.hash).toBe('#/overview')
+    fireEvent.click(screen.getByLabelText('连接与退出'))
     fireEvent.click(screen.getByRole('button', { name: '关闭服务' }))
     await screen.findByRole('heading', { name: '本地服务已关闭' })
     expect(calls).toContain('/api/v1/shutdown')
@@ -258,7 +260,7 @@ describe('review workspace', () => {
     render(<App />)
     await connect()
     fireEvent.click(screen.getByRole('button', { name: '概览' }))
-    await screen.findByText('你的本地优先个人智能空间')
+    await screen.findByText('最近的记忆变化')
     // 首页回答四个问题：当前 Vault、最近记忆、最值得处理的事、真实系统状态。
     expect(screen.getByText('当前 Vault')).toBeInTheDocument()
     expect(screen.getByText('最近的记忆变化')).toBeInTheDocument()
@@ -296,6 +298,7 @@ describe('review workspace', () => {
     render(<App />)
     await connect()
     fireEvent.click(screen.getByRole('button', { name: '隐私与审计' }))
+    fireEvent.click(screen.getByLabelText('连接与退出'))
     fireEvent.click(screen.getByRole('button', { name: '断开连接' }))
     fireEvent.change(screen.getByLabelText('本地启动令牌'), { target: { value: 'new-token' } })
     fireEvent.click(screen.getByRole('button', { name: '连接审核空间' }))

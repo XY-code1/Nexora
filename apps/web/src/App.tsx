@@ -1,6 +1,6 @@
 import { lazy, Suspense, useEffect, useMemo, useRef, useState } from 'react'
 import type { FormEvent } from 'react'
-import { BookOpen, CalendarDots, Database, GearSix, HardDrives, House, List, LockKey, Network, PlugsConnected, ShieldCheck, Sparkle, Stack, UserCircle, Warning, X } from '@phosphor-icons/react'
+import { TrayArrowDown, BookOpen, CalendarDots, Database, GearSix, HardDrives, House, List, LockKey, Network, PlugsConnected, ShieldCheck, Sparkle, Stack, UserCircle, Warning, X } from '@phosphor-icons/react'
 import { ApiClient, ApiError, type Human3Trend, type Memory, type MemoryStats, type MonthlyOverview, type MonthlyReflection, type MonthlyTrend, type ProfileOverview, type ReflectionDimension, type ReflectionEvent, type ReflectionGoal, type SecurityCenter } from './api'
 import MemoryReviewPage from './MemoryReviewPage'
 import MemoryTimelinePage from './MemoryTimelinePage'
@@ -47,7 +47,7 @@ const HUB_MEMBERS: Partial<Record<View, View[]>> = {
   graph: ['graph', 'timeline', 'review'],
   reflection: ['reflection', 'monthly'],
   growth: ['growth', 'human3'],
-  backup: ['data', 'backup', 'github', 'import'],
+  backup: ['data', 'backup', 'github'],
   connections: ['connections', 'providers'],
 }
 
@@ -608,11 +608,18 @@ function App() {
       ],
     },
     {
+      title: t('desk.knowledge'),
+      items: [{ label: t('nav.import'), view: 'import', icon: TrayArrowDown }],
+    },
+    {
+      title: t('desk.intelligence'),
+      items: [{ label: t('nav.connectionsMcp'), view: 'connections', icon: PlugsConnected }],
+    },
+    {
       title: t('nav.group.system'),
       items: [
         { label: t('nav.privacy'), view: 'privacy', icon: ShieldCheck },
         { label: t('nav.backupShort'), view: 'backup', icon: HardDrives },
-        { label: t('nav.connectionsMcp'), view: 'connections', icon: PlugsConnected },
       ],
     },
   ]
@@ -621,7 +628,7 @@ function App() {
     timeline: t('title.memory'), privacy: t('title.privacy'), reflection: t('title.reflection'),
     human3: t('title.growth'), monthly: t('title.reflection'), growth: t('title.growth'),
     backup: t('title.backup'), connections: t('title.connections'), providers: t('title.connections'),
-    import: t('title.backup'), github: t('title.backup'), data: t('title.backup'), settings: t('title.settings'),
+    import: t('nav.import'), github: t('title.backup'), data: t('title.backup'), settings: t('title.settings'),
   }
 
   function closeNavigation() {
@@ -650,7 +657,17 @@ function App() {
 
     <section ref={stageRef} id="main-content" className={`app-stage ${view === 'overview' ? 'with-status' : ''}`} tabIndex={-1} aria-label={t('a11y.main')}>
       <div className="sr-only" aria-live="polite" aria-atomic="true">{navigationAnnouncement}</div>
-      <header className="topbar"><div><p className="eyebrow">{t('shell.workspace')}</p><h1 ref={titleRef} tabIndex={-1}>{titles[view]}</h1></div><div className="topbar-actions"><span className="service-status"><i />{t('topbar.localService')}</span><span className="service-status"><i />{t('topbar.vaultReady')}</span><button className="icon-button concept-button" aria-label={t('concepts.open')} title={t('concepts.open')} onClick={() => setConceptOpen(true)}><BookOpen size={19} /></button><button className="text-button" onClick={() => setHighContrast((current) => !current)} aria-pressed={highContrast}>{highContrast ? t('app.contrastStandard') : t('app.contrastHigh')}</button><label className="language-switch"><span className="sr-only">{t('topbar.language')}</span><select aria-label={t('topbar.language')} value={language} onChange={(event) => changeLanguage(event.target.value as Language)}>{LANGUAGES.map((item) => <option key={item.value} value={item.value}>{item.label}</option>)}</select></label><button className="icon-button" aria-label={t('topbar.refreshCandidates')} title={t('topbar.refreshCandidates')} onClick={() => void loadCandidates()} disabled={loading}><Database size={19} /></button><button className="text-button" onClick={() => disconnect()}>{t('topbar.disconnect')}</button><button className="text-button danger-link" onClick={() => void shutdown()} disabled={saving}>{t('topbar.shutdown')}</button></div></header>
+      <header className="topbar"><div><p className="eyebrow">{t('shell.workspace')}</p><h1 ref={titleRef} tabIndex={-1}>{titles[view]}</h1></div><div className="topbar-actions"><button className="icon-button concept-button" aria-label={t('concepts.open')} title={t('concepts.open')} onClick={() => setConceptOpen(true)}><BookOpen size={19} /></button><button className="text-button" onClick={() => setHighContrast((current) => !current)} aria-pressed={highContrast}>{highContrast ? t('app.contrastStandard') : t('app.contrastHigh')}</button><label className="language-switch"><span className="sr-only">{t('topbar.language')}</span><select aria-label={t('topbar.language')} value={language} onChange={(event) => changeLanguage(event.target.value as Language)}>{LANGUAGES.map((item) => <option key={item.value} value={item.value}>{item.label}</option>)}</select></label><button className="icon-button" aria-label={t('topbar.refreshCandidates')} title={t('topbar.refreshCandidates')} onClick={() => void loadCandidates()} disabled={loading}><Database size={19} /></button><details className="session-tools" onBlur={(event) => {
+        if (!event.currentTarget.contains(event.relatedTarget)) event.currentTarget.open = false
+      }} onKeyDown={(event) => {
+        if (event.key === 'Escape') {
+          event.currentTarget.open = false
+          event.currentTarget.querySelector('summary')?.focus()
+        }
+      }}>
+        <summary aria-label={t('desk.session')} title={t('desk.session')}>•••</summary>
+        <div><button className="text-button" onClick={() => disconnect()}>{t('topbar.disconnect')}</button><button className="text-button danger-link" onClick={() => void shutdown()} disabled={saving}>{t('topbar.shutdown')}</button></div>
+      </details></div></header>
       <div className="content-shell">
         {externalChange && <div className="external-banner" role="status"><Warning size={20} /><span>{t('external.banner')}</span><button className="text-button" onClick={() => void refreshAfterExternal()}>{t('external.refresh')}</button><button className="text-button" onClick={() => setExternalChange(false)}>{t('external.dismiss')}</button></div>}
         {notice && <div className={`notice ${notice.kind}`} role="status"><span>{notice.text}</span>{notice.kind === 'error' && <button onClick={() => void loadCandidates()}>{t('common.refresh')}</button>}</div>}
@@ -681,15 +698,14 @@ function App() {
           {view === 'growth' && client && <GrowthDashboard client={client} />}
           {view === 'human3' && <Human3Page value={human3View} loading={visualLoading === 'human3'} />}
         </>}
-        {(view === 'data' || view === 'backup' || view === 'github' || view === 'import') && <>
+        {view === 'import' && client && <ImportPage client={client} onImported={() => void loadCandidates()} />}
+        {(view === 'data' || view === 'backup' || view === 'github') && <>
           <HubTabs label={t('title.backup')} description={t('hub.data.desc')} tabs={[
             { label: t('nav.backup'), view: 'backup', active: view === 'data' || view === 'backup' },
             { label: t('nav.github'), view: 'github', active: view === 'github' },
-            { label: t('nav.import'), view: 'import', active: view === 'import' },
           ]} onSelect={(next) => void openView(next)} />
           {(view === 'data' || view === 'backup') && client && <BackupRecoveryPage client={client} refreshKey={vaultEpoch} />}
           {view === 'github' && client && <GitHubBackupPage client={client} />}
-          {view === 'import' && client && <ImportPage client={client} />}
         </>}
         {(view === 'connections' || view === 'providers') && <>
           <HubTabs label={t('title.connections')} description={t('hub.connections.desc')} tabs={[
@@ -699,7 +715,7 @@ function App() {
           {view === 'connections' && client && <AIConnectionsPage client={client} />}
           {view === 'providers' && client && <ProviderAuthPage client={client} />}
         </>}
-        {view === 'profile' && <ProfilePage value={profileView} loading={visualLoading === 'profile'} relationshipMap={relationshipMap} onReview={() => void openView('review')} onTimeline={() => void openView('timeline')} />}
+        {view === 'profile' && <ProfilePage pending={memoryStats.pendingReview} onImport={() => void openView('import')} value={profileView} loading={visualLoading === 'profile'} relationshipMap={relationshipMap} onReview={() => void openView('review')} onTimeline={() => void openView('timeline')} />}
         {view === 'privacy' && <SecurityCenterPage value={securityView} loading={visualLoading === 'privacy'} saving={saving} credential={clientCredential} onAuthorize={authorizeSecurityClient} onScopes={updateSecurityScopes} onRevoke={revokeSecurityClient} onQuery={querySecurityEvents} onClearCredential={() => setClientCredential('')} />}
         {view === 'overview' && client && <OverviewPage client={client} onNavigate={(next) => void openView(next)} onConcepts={() => setConceptOpen(true)} refreshKey={vaultEpoch} />}
         {view === 'settings' && client && <SettingsPage client={client} language={language} onLanguage={changeLanguage} highContrast={highContrast} onHighContrast={setHighContrast} onOpenConcepts={() => setConceptOpen(true)} onNavigate={(next) => void openView(next)} />}
@@ -722,14 +738,26 @@ function App() {
 
 function Loading() { const t = useT(); return <LoadingState label={t('app.readingProfile')} /> }
 
-function ProfilePage({ value, loading, relationshipMap, onReview, onTimeline }: { value: ProfileOverview | null; loading: boolean; relationshipMap: string; onReview: () => void; onTimeline: () => void }) {
+function ProfilePage({ pending, onImport, value, loading, relationshipMap, onReview, onTimeline }: { pending: number; onImport: () => void; value: ProfileOverview | null; loading: boolean; relationshipMap: string; onReview: () => void; onTimeline: () => void }) {
   const t = useT()
   if (loading || !value) return <Loading />
+  if (!value.protected && !value.sections.some(section => section.items.length)) {
+    return <section className="profile-start">
+      <UserCircle size={56} weight="duotone" />
+      <h2>{t('app.profileEmptyTitle')}</h2>
+      <p>{t('desk.profileHint')}</p>
+      {!value.hasConfirmedMemories && <p>{t('app.noConfirmed')}</p>}
+      <button className="primary-action" onClick={pending ? onReview : onImport}>
+        {pending ? t('app.goReview') : t('desk.import')}
+      </button>
+      <button className="desk-link" onClick={onTimeline}>{t('app.viewLifecycle')}</button>
+    </section>
+  }
   return <section className="visual-page profile-page"><header className="profile-heading compact-heading"><div><p className="eyebrow">PERSONAL INTELLIGENCE</p><p>{t('app.protectedHint')}</p></div><span className="boundary-badge"><ShieldCheck size={18} />{t('app.protectedTitle')}</span></header>
     {value.protected ? <div className="protected"><LockKey size={20} />{t('app.protectedBody', { level: value.access })}</div> : <div className="profile-layout">
       <section className="profile-library" aria-label={t('app.profileContent')}>
         <div className="profile-summary"><span className="profile-avatar"><UserCircle size={42} weight="duotone" /></span><div><p className="eyebrow">PROFILE SUMMARY</p><h3>{t('app.profileSummary')}</h3><p>{t('app.profileSummaryHint')}</p></div><button className="secondary-action" onClick={onTimeline}>{t('app.viewLifecycle')}</button></div>
-        <div className="profile-sections">{value.sections.length === 0 ? <div className="profile-empty"><Sparkle size={24} /><h3>{t('app.profileEmptyTitle')}</h3><p>{t('app.profileEmptyHint')}</p><button className="primary-action" onClick={onReview}>{t('app.goReview')}</button></div> : value.sections.map((section) => <article key={section.title}><span className="section-icon"><Sparkle size={20} /></span><div><h3>{section.title}</h3>{section.items.length ? <ul>{section.items.map((item) => <li key={item}>{item}</li>)}</ul> : <p className="muted">{t('app.notFilled')}</p>}</div></article>)}</div>
+        <div className="profile-sections">{value.sections.map((section) => <article key={section.title}><span className="section-icon"><Sparkle size={20} /></span><div><h3>{section.title}</h3>{section.items.length ? <ul>{section.items.map((item) => <li key={item}>{item}</li>)}</ul> : <p className="muted">{t('app.notFilled')}</p>}</div></article>)}</div>
       </section>
       <aside className={`relationship-panel ${value.hasConfirmedMemories ? '' : 'inactive'}`}>
         <div><p className="eyebrow">RELATIONSHIP MAP</p><h3>{t('app.relationshipMap')}</h3><p>{t('app.relationshipHint')}</p></div>
