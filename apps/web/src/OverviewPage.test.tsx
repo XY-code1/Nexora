@@ -42,9 +42,9 @@ describe('overview command center', () => {
   it('prioritises pending memory review and routes the action', async () => {
     const onNavigate = vi.fn()
     render(<OverviewPage client={makeClient()} onNavigate={onNavigate} onConcepts={vi.fn()} />)
-    expect(await screen.findByText('你的本地优先个人智能空间')).toBeInTheDocument()
+    expect(await screen.findByText('最近的记忆变化')).toBeInTheDocument()
     expect(screen.getByText('审核候选记忆')).toBeInTheDocument()
-    fireEvent.click(screen.getByRole('button', { name: /开始处理/ }))
+    fireEvent.click(screen.getByRole('button', { name: /审核候选记忆/ }))
     expect(onNavigate).toHaveBeenCalledWith('review')
   })
 
@@ -55,13 +55,13 @@ describe('overview command center', () => {
       overview: vi.fn().mockResolvedValue(overview({ clients: { total: 1, active: [inactive] } })),
     })} onNavigate={vi.fn()} onConcepts={vi.fn()} />)
     expect(await screen.findByText('Vault 状态未知')).toBeInTheDocument()
-    expect(screen.getByText('AI 未连接')).toBeInTheDocument()
+    expect(screen.getByText('近期无活跃客户端')).toBeInTheDocument()
   })
 
   it('renders the honest empty activity state', async () => {
     render(<OverviewPage client={makeClient()} onNavigate={vi.fn()} onConcepts={vi.fn()} />)
-    expect(await screen.findByText('还没有已确认的记忆')).toBeInTheDocument()
-    expect(screen.getByRole('button', { name: /记忆审核/ })).toBeInTheDocument()
+    expect(await screen.findByText('还没有记忆动态')).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: /记忆时间线/ })).toBeInTheDocument()
   })
 
   it('surfaces overview load failures', async () => {
@@ -73,8 +73,25 @@ describe('overview command center', () => {
   it('localises the primary workspace content', async () => {
     setLanguage('en')
     render(<OverviewPage client={makeClient()} onNavigate={vi.fn()} onConcepts={vi.fn()} />)
-    expect(await screen.findByText('Your local-first personal intelligence space')).toBeInTheDocument()
+    expect(await screen.findByText('Recent memory changes')).toBeInTheDocument()
     expect(screen.getByText('Review candidate memories')).toBeInTheDocument()
-    expect(screen.getByText('Memory review')).toBeInTheDocument()
+    expect(screen.getByText('Memory Timeline')).toBeInTheDocument()
   })
+})
+
+it('routes a blank workspace to import and distinguishes missing data from errors', async () => {
+  const onNavigate = vi.fn()
+  const client = makeClient({
+    overview: vi.fn().mockResolvedValue(overview({ pending: 0, memory: { candidateMemories: 0, pendingReview: 0, confirmedMemories: 0 } })),
+    timeline: vi.fn().mockRejectedValueOnce(new Error('offline')).mockResolvedValue([]),
+    backups: vi.fn().mockRejectedValueOnce(new Error('offline')).mockResolvedValue({ backups: [{ integrity: 'invalid' }] }),
+  })
+  render(<OverviewPage client={client} onNavigate={onNavigate} onConcepts={vi.fn()} />)
+  fireEvent.click(await screen.findByRole('button', { name: '导入第一份资料' }))
+  expect(onNavigate).toHaveBeenCalledWith('import')
+  expect(screen.queryByText('还没有记忆动态')).not.toBeInTheDocument()
+  expect(screen.queryByText(/尚未备份/)).not.toBeInTheDocument()
+  fireEvent.click(screen.getByRole('button', { name: '重新加载' }))
+  expect(await screen.findByText(/快照需检查/)).toBeInTheDocument()
+  expect(screen.getByText('还没有记忆动态')).toBeInTheDocument()
 })

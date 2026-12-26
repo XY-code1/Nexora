@@ -12,7 +12,7 @@ async function connect(page: import('@playwright/test').Page) {
 
 test.beforeAll(() => mkdirSync(shots, { recursive: true }))
 
-test('Personal Profile desktop, empty state, refresh and asset integrity', async ({ page }) => {
+test('Personal Profile desktop, empty state, refresh and honest empty state', async ({ page }) => {
   const errors: string[] = []
   page.on('console', (message) => { if (message.type() === 'error') errors.push(message.text()) })
   page.on('pageerror', (error) => errors.push(error.message))
@@ -21,9 +21,8 @@ test('Personal Profile desktop, empty state, refresh and asset integrity', async
   await page.getByRole('button', { name: '个人档案', exact: true }).click()
   await expect(page.getByText('档案还是空的')).toBeVisible()
   await expect(page.getByText('暂无可展示的已确认记忆')).toBeVisible()
-  const map = page.getByRole('img', { name: /全息关系图谱的视觉框架/ })
-  await expect(map).toBeVisible()
-  expect(await map.evaluate((image: HTMLImageElement) => image.complete && image.naturalWidth > 0)).toBe(true)
+  await expect(page.locator('.profile-start .primary-action')).toBeVisible()
+  await expect(page.locator('.relationship-panel')).toHaveCount(0)
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true)
   await page.screenshot({ path: resolve(shots, 'personal-profile-1440.png'), fullPage: true })
 

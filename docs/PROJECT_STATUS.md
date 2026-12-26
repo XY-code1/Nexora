@@ -67,3 +67,8 @@ and `LOCAL_API.md` was checked against that inventory.
 
 Two local branches are prepared and verified against `main@3cfa973`; see “Ready-to-submit branches”.
 Nothing is pushed automatically.
+
+## Workspace UX — local validation
+Import is a standalone Knowledge destination (#/import). Overview prioritizes review, then first import for an empty memory space, otherwise graph exploration. Timeline and backup failures are distinct from empty results. Snapshot integrity is not evidence of recent restore testing or GitHub backup. Profile has a single empty-state action. No lifecycle or API changes.
+
+Quick notes reuse Markdown preview and selected candidate import with source quick-note. Drafts stay in component memory. The interactive canvas is decorative; only graph edges with backend evidence are highlighted. Profile links to the graph instead of drawing example relationships.
