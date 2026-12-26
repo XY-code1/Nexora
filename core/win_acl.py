@@ -122,7 +122,7 @@ def _reject_reparse_point(path: Path) -> None:
         raise RuntimeError(f"私有路径包含不受支持的链接：{path}")
 
 
-def _protect(path: Path, *, directory: bool = False) -> None:
+def _protect(path: Path, *, directory: bool = False, preserve_owner: bool = False) -> None:
     """Apply the private ACL atomically, raising ``RuntimeError`` on failure."""
     _reject_reparse_point(path)
     if os.name != "nt":
@@ -159,7 +159,8 @@ def _protect(path: Path, *, directory: bool = False) -> None:
         # inheritance-removal state that can lock out the current user.
         if not advapi32.SetFileSecurityW(
             str(path),
-            _OWNER_SECURITY_INFORMATION | _DACL_SECURITY_INFORMATION | _PROTECTED_DACL_SECURITY_INFORMATION,
+            (0 if preserve_owner else _OWNER_SECURITY_INFORMATION)
+            | _DACL_SECURITY_INFORMATION | _PROTECTED_DACL_SECURITY_INFORMATION,
             descriptor,
         ):
             raise _windows_error(f"保护敏感路径 {path}")
@@ -258,7 +259,7 @@ def repair_private_file(path: Path) -> bool:
     if not path.is_file():
         return False
     try:
-        _protect(path)
+        _protect(path, preserve_owner=True)
     except (RuntimeError, OSError) as exc:
         LOGGER.warning("无法修复本地安全文件 %s：%s", path, exc)
         return False

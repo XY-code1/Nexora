@@ -545,10 +545,19 @@ def supersede(path: str, file: str, text: str, expected_revision: str | None = N
     print(f"旧记忆已归档：{archive.name}\n新记忆已确认：{destination.name}")
 
 
-def section(file: Path, limit: int = 3000) -> str:
+def _context_section(root: Path, file: Path) -> str:
+    from .access import extract_summary, get_access_level
+
     if not file.is_file():
-        return "（暂无）"
-    return file.read_text(encoding="utf-8").strip()[:limit]
+        return ""
+    text = safe_vault_file(root, file).read_text(encoding="utf-8")
+    level = get_access_level(text)
+    _, body = parse_record(text)
+    if level == "allowed":
+        return body.strip()[:3000]
+    if level == "summary-only":
+        return extract_summary(body)
+    return ""
 
 
 @locked_write
@@ -556,12 +565,14 @@ def build_context(path: str) -> None:
     root = vault(path)
     destination = root / "90 System" / "Indexes" / "ai-context.md"
     destination.parent.mkdir(parents=True, exist_ok=True)
-    atomic_write(
-        destination,
-        "# AI Context\n\n> 自动生成；只包含任务所需的最小上下文。\n\n"
-        f"## Profile\n\n{section(root / '10 Profile' / 'Profile.md')}\n\n"
-        f"## Current Context\n\n{section(root / '00 Dashboard' / 'Current Context.md')}\n",
-    )
+    sections = ["# AI Context", "> 本地生成；不代表已授权发送给外部服务。"]
+    for title, relative in (
+        ("Profile", "10 Profile/Profile.md"),
+        ("Current Context", "00 Dashboard/Current Context.md"),
+    ):
+        if content := _context_section(root, root / relative):
+            sections.append(f"## {title}\n\n{content}")
+    atomic_write(destination, "\n\n".join(sections) + "\n")
     print(f"上下文已生成：{destination}")
 
 

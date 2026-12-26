@@ -34,7 +34,11 @@ DEFAULT_BASE_URLS: dict[str, str] = {
     "anthropic": "https://api.anthropic.com/v1",
 }
 
-_CONFIGS: dict[str, dict[str, Any]] = {}
+_SESSION_CONFIGS: dict[tuple[str, str], dict[str, dict[str, Any]]] = {}
+
+
+def _configs() -> dict[str, dict[str, Any]]:
+    return _SESSION_CONFIGS.setdefault(provider_auth.vault_namespace.get(), {})
 _ADAPTERS: dict[str, Callable[[dict[str, Any], str], dict[str, Any]]] = {}
 
 
@@ -55,11 +59,11 @@ def default_base_url(provider: str) -> str:
 
 
 def configured_providers() -> list[dict[str, Any]]:
-    return [config_view(name) for name in sorted(_CONFIGS)]
+    return [config_view(name) for name in sorted(_configs())]
 
 
 def config_view(provider: str) -> dict[str, Any]:
-    config = _CONFIGS.get(provider)
+    config = _configs().get(provider)
     if not config:
         raise AdapterError(f"Provider 未配置：{provider}")
     return {
@@ -79,7 +83,7 @@ def configure(provider: str, *, base_url: str = "", model: str = "", api_key: st
         raise AdapterError("base_url 必须是完整的 http(s) URL。")
     if not (model or "").strip():
         raise AdapterError("model 不能为空。")
-    _CONFIGS[provider] = {
+    _configs()[provider] = {
         "base_url": clean_base,
         "model": model.strip(),
         "api_key": api_key,
@@ -89,7 +93,7 @@ def configure(provider: str, *, base_url: str = "", model: str = "", api_key: st
 
 
 def remove_config(provider: str) -> dict[str, Any]:
-    existed = _CONFIGS.pop(provider, None) is not None
+    existed = _configs().pop(provider, None) is not None
     return {"provider": provider, "removed": existed}
 
 
@@ -147,17 +151,18 @@ def call(provider: str, request_id: str) -> dict[str, Any]:
     """Send an approved payload to the configured provider. Never raises."""
     started = time.monotonic()
     try:
-        config = _CONFIGS.get(provider)
+        config = _configs().get(provider)
         if not config:
             raise AdapterError(f"Provider 未配置：{provider}")
         approved = provider_auth.approved_payload(request_id)
         if approved["provider"] != provider:
             raise AdapterError(f"调用目标与批准的 Provider 不一致：批准 {approved['provider']}，请求 {provider}")
         prompt = provider_auth.build_prompt(approved["scope"], approved["payload"])
+        provider_auth.audit_dispatch(request_id, provider, approved["scope"])
         result = _ADAPTERS[provider](config, prompt)
     except Exception as exc:  # noqa: BLE001 - a failing provider must never break the app
         with contextlib.suppress(Exception):
-            provider_auth.audit_call(request_id, provider, "", "error", "", 0, reason=str(exc))
+            provider_auth.audit_call(request_id, provider, "", "error", "", 0, reason="CALL_FAILED")
         return {"ok": False, "error": str(exc)[:300], "latencyMs": int((time.monotonic() - started) * 1000)}
     try:
         provider_auth.audit_call(request_id, provider, approved["scope"], "ok", result.get("model", ""), int(result.get("usage", {}).get("total_tokens", 0)))

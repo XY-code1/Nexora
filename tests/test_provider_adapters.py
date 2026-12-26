@@ -95,6 +95,35 @@ def main() -> None:
                     raise AssertionError("非法配置被接受")
                 except provider_adapters.AdapterError:
                     pass
+            a = ("vault_" + "a" * 32, "session-a")
+            b = ("vault_" + "b" * 32, "session-b")
+            context = provider_auth.vault_namespace.set(a)
+            try:
+                provider_auth.authorize_provider("ollama", ["reflection:summary"])
+                provider_adapters.configure("ollama", base_url="http://127.0.0.1:11434", model="test")
+                request = provider_auth.prepare_call("ollama", "reflection:summary", {"summary": "fixture"})
+                provider_auth.vault_namespace.set(b)
+                assert not provider_auth.list_providers()
+                assert not provider_auth.pending_calls()
+                assert not provider_adapters.configured_providers()
+                assert not provider_auth.audit_log()["items"]
+                provider_auth.vault_namespace.set(a)
+                provider_auth.decide_call(request["requestId"], "approve")
+
+                def offline(*args, **kwargs):
+                    assert provider_auth.audit_log()["items"][0]["eventType"] == "provider.dispatch"
+                    return {"message": {"content": "ok"}}
+
+                provider_adapters._post_json = offline
+                assert provider_adapters.call("ollama", request["requestId"])["ok"]
+                request = provider_auth.prepare_call("ollama", "reflection:summary", {"summary": "fixture"})
+                provider_auth.decide_call(request["requestId"], "approve")
+                path = provider_auth._audit_path()
+                with path.open("a", encoding="utf-8") as handle:
+                    handle.write("invalid\n")
+                assert not provider_adapters.call("ollama", request["requestId"])["ok"]
+            finally:
+                provider_auth.vault_namespace.reset(context)
         finally:
             provider_adapters._post_json = original_post
             provider_auth.app_data_root = original_root

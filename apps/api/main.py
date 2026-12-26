@@ -7,6 +7,7 @@ import re
 import secrets
 import uuid
 from contextlib import asynccontextmanager
+from functools import wraps
 from pathlib import Path
 from typing import Annotated, Any
 
@@ -1036,7 +1037,22 @@ def create_app(vault: Path, token: str | None = None, web_dist: Path | None = No
         except RuntimeError as exc:
             raise ApiError(404, "VAULT_NOT_FOUND", str(exc)) from None
 
+    provider_session = uuid.uuid4().hex
+
+    def provider_boundary(handler):
+        @wraps(handler)
+        def scoped(*args, **kwargs):
+            namespace = provider_auth.vault_namespace.set(
+                (vault_identity.ensure_identity(root)["vault_id"], provider_session)
+            )
+            try:
+                return handler(*args, **kwargs)
+            finally:
+                provider_auth.vault_namespace.reset(namespace)
+        return scoped
+
     @app.get("/api/v1/providers", dependencies=[auth])
+    @provider_boundary
     def list_provider_authorizations() -> dict[str, Any]:
         return envelope({
             "providers": provider_auth.list_providers(),
@@ -1045,6 +1061,7 @@ def create_app(vault: Path, token: str | None = None, web_dist: Path | None = No
         })
 
     @app.post("/api/v1/providers", status_code=201, dependencies=[auth])
+    @provider_boundary
     def authorize_provider(data: ProviderAuthorizeInput) -> dict[str, Any]:
         try:
             return envelope(provider_auth.authorize_provider(data.provider, data.scopes))
@@ -1052,6 +1069,7 @@ def create_app(vault: Path, token: str | None = None, web_dist: Path | None = No
             raise ApiError(400, "PROVIDER_AUTH_FAILED", str(exc)) from None
 
     @app.delete("/api/v1/providers/{provider}", dependencies=[auth])
+    @provider_boundary
     def revoke_provider(provider: str) -> dict[str, Any]:
         try:
             return envelope(provider_auth.revoke_provider(provider))
@@ -1059,6 +1077,7 @@ def create_app(vault: Path, token: str | None = None, web_dist: Path | None = No
             raise ApiError(400, "PROVIDER_REVOKE_FAILED", str(exc)) from None
 
     @app.post("/api/v1/providers/preview", dependencies=[auth])
+    @provider_boundary
     def provider_preview(data: ProviderPreviewInput) -> dict[str, Any]:
         try:
             return envelope(provider_auth.prepare_call(data.provider, data.scope, data.context))
@@ -1066,6 +1085,7 @@ def create_app(vault: Path, token: str | None = None, web_dist: Path | None = No
             raise ApiError(409, "PROVIDER_CALL_DENIED", str(exc)) from None
 
     @app.post("/api/v1/providers/calls", dependencies=[auth])
+    @provider_boundary
     def provider_decide(data: ProviderDecisionInput) -> dict[str, Any]:
         try:
             return envelope(provider_auth.decide_call(data.request_id, data.action, data.reason))
@@ -1073,10 +1093,12 @@ def create_app(vault: Path, token: str | None = None, web_dist: Path | None = No
             raise ApiError(409, "PROVIDER_DECISION_FAILED", str(exc)) from None
 
     @app.get("/api/v1/providers/audit", dependencies=[auth])
+    @provider_boundary
     def provider_audit() -> dict[str, Any]:
         return envelope(provider_auth.audit_log())
 
     @app.get("/api/v1/providers/adapters", dependencies=[auth])
+    @provider_boundary
     def provider_adapters_list() -> dict[str, Any]:
         return envelope({
             "providers": provider_adapters.known_providers(),
@@ -1085,6 +1107,7 @@ def create_app(vault: Path, token: str | None = None, web_dist: Path | None = No
         })
 
     @app.post("/api/v1/providers/configure", dependencies=[auth])
+    @provider_boundary
     def provider_configure(data: ProviderConfigureInput) -> dict[str, Any]:
         try:
             return envelope(provider_adapters.configure(data.provider, base_url=data.base_url, model=data.model, api_key=data.api_key, timeout=data.timeout))
@@ -1092,10 +1115,12 @@ def create_app(vault: Path, token: str | None = None, web_dist: Path | None = No
             raise ApiError(400, "PROVIDER_CONFIG_FAILED", str(exc)) from None
 
     @app.delete("/api/v1/providers/{provider}/config", dependencies=[auth])
+    @provider_boundary
     def provider_remove_config(provider: str) -> dict[str, Any]:
         return envelope(provider_adapters.remove_config(provider))
 
     @app.post("/api/v1/providers/call", dependencies=[auth])
+    @provider_boundary
     def provider_call(data: ProviderCallInput) -> dict[str, Any]:
         return envelope(provider_adapters.call(data.provider, data.request_id))
 
