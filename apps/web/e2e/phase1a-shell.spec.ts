@@ -173,3 +173,28 @@ test('browser back cannot silently discard a quick note', async ({ page }) => {
   await expect(page).toHaveURL(/#\/profile$/)
   expect(prompted).toBe(true)
 })
+
+test('back after saving a note refreshes Profile pending actions', async ({ page }) => {
+  let pending = 0
+  await page.route('**/api/v1/memory-stats', route => route.fulfill({
+    json: { data: { pendingReview: pending, candidateMemories: pending, confirmedMemories: 0 } },
+  }))
+  await page.route('**/api/v1/imports', route => {
+    pending = 1
+    return route.fulfill({ json: { data: { created: [{ id: 'history-note' }], skipped: [] } } })
+  })
+  await connect(page)
+  await page.getByRole('button', { name: '个人档案', exact: true }).click()
+  await expect(page.locator('.profile-start')).toBeVisible()
+  const review = page.getByRole('button', { name: '前往记忆审核' })
+  await expect(review).toHaveCount(0)
+  await page.getByRole('button', { name: '记忆', exact: true }).click()
+  await page.locator('.daily-trigger').click()
+  const dialog = page.getByRole('dialog', { name: '随手记' })
+  await dialog.getByRole('textbox').fill('我想记录一次新的阅读体验。')
+  await dialog.getByRole('button', { name: '预览', exact: true }).click()
+  await dialog.getByRole('button', { name: '导入 1 条候选' }).click()
+  await expect(dialog.getByText('已导入 1 条候选记忆')).toBeVisible()
+  await page.goBack()
+  await expect(review).toBeVisible()
+})

@@ -8,11 +8,12 @@ type Props = {
   client: ApiClient
   mode: 'note' | 'profile'
   guard: { current: (() => boolean) | null }
-  onClose: (changed: boolean) => void
+  onClose: () => void
+  onCreated: () => void
   onReview: (id?: string) => void
 }
 
-export default function DailyCapture({ client, mode, guard, onClose, onReview }: Props) {
+export default function DailyCapture({ client, mode, guard, onClose, onCreated, onReview }: Props) {
   const t = useT()
   const dialog = useRef<HTMLDialogElement>(null)
   const [busy, setBusy] = useState(false)
@@ -42,9 +43,14 @@ export default function DailyCapture({ client, mode, guard, onClose, onReview }:
     return () => { guard.current = null }
   }, [guard, busy, dirty, t])
 
+  function recordCreated(id: string) {
+    setCreated(id)
+    onCreated()
+  }
+
   function close() {
     if (!guard.current?.()) return
-    onClose(Boolean(created))
+    onClose()
   }
 
   return <dialog ref={dialog} className="note-modal" aria-labelledby="capture-heading"
@@ -56,9 +62,9 @@ export default function DailyCapture({ client, mode, guard, onClose, onReview }:
     {busy && <IntelligenceCore busy />}
     {profile
       ? <ProfileQuestions client={client} busy={busy} onBusy={setBusy} onDirty={setDirty}
-          onCreated={setCreated} onReview={() => onReview(created)} />
+          onCreated={recordCreated} onReview={() => onReview(created)} />
       : <ImportFlow context="capture" client={client} onDirty={setDirty} onBusyChange={setBusy}
-          onImported={setCreated} onContinue={() => onReview(created)} />}
+          onImported={recordCreated} onContinue={() => onReview(created)} />}
   </dialog>
 }
 

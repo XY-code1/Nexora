@@ -116,7 +116,7 @@ function App() {
   const [draft, setDraft] = useState('')
   const [rejectionReason, setRejectionReason] = useState('')
   const [loading, setLoading] = useState(false)
-  const [failedQueue, setFailedQueue] = useState<{ preferred?: string } | null>(null)
+  const [failedQueue, setFailedQueue] = useState(false)
   const [saving, setSaving] = useState(false)
   const [notice, setNotice] = useState<Notice>(null)
   const [closed, setClosed] = useState(false)
@@ -140,6 +140,8 @@ function App() {
   const [externalChange, setExternalChange] = useState(false)
   const [capture, setCapture] = useState<'note' | 'profile' | null>(null)
   const candidateRequest = useRef(0)
+  // Keep a missing deep-link target until it returns or the user chooses another candidate.
+  const reviewTarget = useRef<string | undefined>(undefined)
   const captureGuard = useRef<(() => boolean) | null>(null)
   const [vaultEpoch, setVaultEpoch] = useState(0)
   const [language, changeLanguage] = useLanguage()
@@ -189,11 +191,12 @@ function App() {
   }, [view, selected, draft, rejectionReason])
 
   function applyMemories(result: Memory[], preferred?: string) {
-    setFailedQueue(null)
+    setFailedQueue(false)
     setMemories(result)
     const target = preferred ?? selectedId
     const missing = preferred !== undefined && !result.some(item => item.id === preferred)
     const nextId = missing ? null : result.some(item => item.id === target) ? target : result[0]?.id ?? null
+    if (preferred !== undefined && !missing) reviewTarget.current = undefined
     if (missing) setNotice({ kind: 'error', text: t('daily.missing') })
     setSelectedId(nextId)
     setDraft(result.find((item) => item.id === nextId)?.content ?? '')
@@ -393,7 +396,8 @@ function App() {
     }
   }, [navigationOpen])
 
-  async function loadCandidates(preferred?: string) {
+  async function loadCandidates(preferred = reviewTarget.current) {
+    reviewTarget.current = preferred
     if (!client) return
     const request = ++candidateRequest.current
     const epoch = sessionEpoch.current
@@ -403,6 +407,9 @@ function App() {
       const [result, stats] = await Promise.all([client.listCandidates(signal), client.memoryStats(signal)])
       if (request !== candidateRequest.current || epoch !== sessionEpoch.current || signal?.aborted) return false
       setNotice(current => current?.queueError ? null : current)
+      if (preferred !== undefined && result.some(item => item.id === preferred)) {
+        setNotice(current => current?.kind === 'error' ? null : current)
+      }
       applyMemories(result, preferred)
       setMemoryStats(stats)
     } catch (error) {
@@ -410,7 +417,7 @@ function App() {
       if (error instanceof ApiError && error.status === 401) {
         disconnect(t('app.sessionExpired'))
       } else {
-        setFailedQueue({ preferred })
+        setFailedQueue(true)
         setNotice({ kind: 'error', queueError: true, text: messageFor(error) })
       }
     } finally { if (request === candidateRequest.current && epoch === sessionEpoch.current) setLoading(false) }
@@ -421,7 +428,7 @@ function App() {
   }
 
   function refreshQueue() {
-    if (!saving && mayDiscardReview()) void loadCandidates(failedQueue?.preferred)
+    if (!saving && mayDiscardReview()) void loadCandidates()
   }
 
   async function refreshAfterExternal() {
@@ -443,7 +450,8 @@ function App() {
     setLoading(false)
     setSaving(false)
     setRejectionReason('')
-    setFailedQueue(null)
+    setFailedQueue(false)
+    reviewTarget.current = undefined
     setMemories([])
     setMemoryStats({ candidateMemories: 0, pendingReview: 0, confirmedMemories: 0 })
     setSelectedId(null)
@@ -481,6 +489,7 @@ function App() {
       window.history.pushState(null, '', `${window.location.pathname}${window.location.search}${VIEW_ROUTES[next]}`)
     }
     setCapture(null)
+    if (next !== 'review') reviewTarget.current = undefined
     setView(next)
     if (compete) userNavigatedRef.current = true
     setNotice(null)
@@ -779,7 +788,7 @@ function App() {
             { label: t('nav.review'), view: 'review', active: view === 'review' },
           ]} onSelect={(next) => void openView(next)} />
           {view === 'graph' && <Suspense fallback={<LoadingState label={t('memory.graph.chunkLoading')} />}><MemoryGraphPage key={vaultEpoch} client={client!} onImport={() => void openView('import')} onReview={id => void openView('review', true, true, id)} /></Suspense>}
-          {view === 'review' && <MemoryReviewPage client={client!} memories={memories} stats={memoryStats} selected={selected} draft={draft} rejectionReason={rejectionReason} loading={loading} stale={!!failedQueue} saving={saving} onSelect={(memory) => { setSelectedId(memory.id); setDraft(memory.content); setRejectionReason('') }} onDraft={setDraft} onRejectionReason={setRejectionReason} onSave={save} onAct={act} onOnboarding={() => void openView('profile')} />}
+          {view === 'review' && <MemoryReviewPage client={client!} memories={memories} stats={memoryStats} selected={selected} draft={draft} rejectionReason={rejectionReason} loading={loading} stale={failedQueue} saving={saving} onSelect={(memory) => { if (reviewTarget.current !== undefined) setNotice(null); reviewTarget.current = undefined; setSelectedId(memory.id); setDraft(memory.content); setRejectionReason('') }} onDraft={setDraft} onRejectionReason={setRejectionReason} onSave={save} onAct={act} onOnboarding={() => void openView('profile')} />}
           {view === 'timeline' && <MemoryTimelinePage key={vaultEpoch} client={client!} onReview={id => void openView('review', true, true, id)} />}
         </>}
         {(view === 'reflection' || view === 'monthly') && <>
@@ -823,12 +832,10 @@ function App() {
     </section>
 
     {capture && client && <DailyCapture client={client} mode={capture} guard={captureGuard}
-      onClose={changed => {
-        setCapture(null)
-        if (changed) {
-          void loadCandidates()
-          setVaultEpoch(n => n + 1)
-        }
+      onClose={() => setCapture(null)}
+      onCreated={() => {
+        void loadCandidates()
+        setVaultEpoch(n => n + 1)
       }}
       onReview={id => void openView('review', true, true, id)} />}
     <ConceptGuide open={conceptOpen} onClose={() => setConceptOpen(false)} />
