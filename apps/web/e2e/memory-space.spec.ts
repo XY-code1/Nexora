@@ -86,4 +86,12 @@ test('a stale graph link never selects another pending candidate', async ({ page
   await expect(page.getByText('这条候选已不在待审核队列，请重新选择。')).toBeVisible()
   await expect(page.locator('.candidate-row')).not.toHaveCount(0)
   await expect(page.locator('.inspector-actions')).toHaveCount(0)
+  const reload = page.waitForResponse(response => response.url().includes('/memories?status=candidate'))
+  await page.getByRole('button', { name: '刷新数据' }).click()
+  await reload
+  await expect(page.locator('.candidate-row').first()).toBeEnabled()
+  await expect(page.locator('.inspector-actions')).toHaveCount(0)
+  await page.locator('.candidate-row').first().click()
+  await expect(page.locator('.inspector-actions')).toBeVisible()
+  await expect(page.locator('.notice.error')).toHaveCount(0)
 })

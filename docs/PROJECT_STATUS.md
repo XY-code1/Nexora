@@ -79,3 +79,5 @@ Phase 3: Overview, Graph, Timeline and Profile share a transient Quick Note dial
 
 Phase 4 — Review uses a filtered queue, explicit human decisions, Alt+Up/Down navigation and a reading pane with expandable metadata. History is loaded on demand from the latest 100 memory events by exact memory ID. Graph topic focus is restricted to API edges with tag evidence; filters do not create relationships.
 Review refresh and session controls check for unsaved edits. Timeline distinguishes unverified audit status.
+
+Review follow-up: explicit missing candidate links survive queue refresh until manual selection or leaving Review. Successful daily captures refresh pending counts immediately, including when browser history dismisses the dialog.
