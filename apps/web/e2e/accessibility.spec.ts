@@ -68,3 +68,22 @@ test('language switch localizes the shell', async ({ page }) => {
   await page.getByLabel('Interface language').selectOption('zh-CN')
   await expect(page.getByRole('heading', { name: '设置', level: 1 })).toBeVisible()
 })
+
+test('Profile and focused review remain accessible with reduced motion', async ({ page }) => {
+  await page.emulateMedia({ reducedMotion: 'reduce' })
+  await page.goto('/')
+  await connect(page)
+  for (const label of ['个人档案', '记忆']) {
+    await page.getByRole('button', { name: label, exact: true }).click()
+    if (label === '记忆') {
+      await page.getByRole('button', { name: '记忆审核', exact: true }).click()
+      await page.getByRole('button', { name: '专注阅读' }).click()
+      await expect(page.locator('.candidate-queue')).toBeHidden()
+    } else {
+      await expect(page.locator('.folio')).toBeVisible()
+    }
+    const results = await new AxeBuilder({ page }).analyze()
+    expect.soft(results.violations.filter(v => ['critical', 'serious'].includes(v.impact ?? ''))
+      .map(v => [v.id, v.nodes.map(n => n.target)])).toEqual([])
+  }
+})

@@ -9,6 +9,7 @@ export default function IntelligenceCore({ busy = false }: { busy?: boolean }) {
     const ctx = canvas.getContext('2d')
     if (!ctx) return
     const motion = window.matchMedia('(prefers-reduced-motion: reduce)')
+    let visible = true
     let frame = 0, last = -100, phase = 0, tilt = 0, target = 0
     const draw = (now: number) => {
       if (!motion.matches && !document.hidden) frame = requestAnimationFrame(draw)
@@ -42,12 +43,17 @@ export default function IntelligenceCore({ busy = false }: { busy?: boolean }) {
     }
     const restart = () => {
       cancelAnimationFrame(frame)
-      if (!document.hidden) draw(performance.now())
+      if (visible && !document.hidden) draw(performance.now())
     }
     const move = (e: PointerEvent) => {
       if (!motion.matches) target = e.offsetX / canvas.clientWidth - .5
     }
     const leave = () => { target = 0 }
+    const observer = typeof IntersectionObserver === 'undefined' ? null : new IntersectionObserver(entries => {
+      visible = entries[entries.length - 1].isIntersecting
+      restart()
+    })
+    observer?.observe(canvas)
     canvas.addEventListener('pointermove', move)
     canvas.addEventListener('pointerleave', leave)
     motion.addEventListener('change', restart)
@@ -55,6 +61,7 @@ export default function IntelligenceCore({ busy = false }: { busy?: boolean }) {
     restart()
     return () => {
       cancelAnimationFrame(frame)
+      observer?.disconnect()
       canvas.removeEventListener('pointermove', move)
       canvas.removeEventListener('pointerleave', leave)
       motion.removeEventListener('change', restart)
