@@ -83,3 +83,4 @@ Review refresh and session controls check for unsaved edits. Timeline distinguis
 ### Workspace polish — Phases 5–7
 
 - Phase 5: Profile filters only the sections returned by the authorized profile endpoint. Protected, failed, empty and populated views are separate. An empty profile offers a guided next step; pending reviews take precedence. Review focus mode hides the queue without changing filters or making decisions. Escape returns to the queue outside editing. Failed queue refresh blocks stale decisions and saves until a successful reload; explicit retry retains the requested candidate ID. Confirmed memories without visible profile entries are distinct from an empty profile.
+- Phase 6: Workspace section labels, shared loading and error messages use the language resources. Errors use alert semantics. Profile retry reloads the profile rather than refreshing the candidate queue.

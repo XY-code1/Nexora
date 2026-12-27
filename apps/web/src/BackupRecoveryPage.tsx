@@ -136,7 +136,7 @@ function RecoveryWizard({ client, backups, currentRevision, initialId, onExit }:
     {message && <div className={`backup-message ${message.kind}`} role="status">{message.kind === 'success' ? <CheckCircle /> : <Warning />}<span>{message.text}</span></div>}
 
     {step === 0 && <div className="wizard-panel">
-      <p className="eyebrow">STEP 1 / SELECT BACKUP</p>
+      <p className="eyebrow">{t('section.step.1.select.backup')}</p>
       <h3>{t('backup.selectTitle')}</h3>
       <p className="wizard-hint">{t('backup.selectHint')}</p>
       {backups.length ? <BackupList backups={backups} selectedId={selectedId} onSelect={selectBackup} /> : <div className="backup-empty compact"><Database /><h3>{t('backup.noBackupTitle')}</h3><p>{t('backup.noBackupDetail')}</p></div>}
@@ -147,7 +147,7 @@ function RecoveryWizard({ client, backups, currentRevision, initialId, onExit }:
     </div>}
 
     {step === 1 && selected && <div className="wizard-panel">
-      <p className="eyebrow">STEP 2 / VERIFY BACKUP</p>
+      <p className="eyebrow">{t('section.step.2.verify.backup')}</p>
       <h3>{t('backup.verifyTitle')}</h3>
       <p className="wizard-hint">{t('backup.verifyHint')}</p>
       <dl className="backup-details"><div><dt>Created</dt><dd>{time(selected.created)}</dd></div><div><dt>Files</dt><dd>{selected.fileCount}</dd></div><div><dt>Size</dt><dd>{size(selected.sizeBytes)}</dd></div><div><dt>Integrity</dt><dd className={selected.integrity}>{selected.integrity}</dd></div></dl>
@@ -159,7 +159,7 @@ function RecoveryWizard({ client, backups, currentRevision, initialId, onExit }:
     </div>}
 
     {step === 2 && selected && <div className="wizard-panel">
-      <p className="eyebrow">STEP 3 / CONFIRM RESTORE</p>
+      <p className="eyebrow">{t('section.step.3.confirm.restore')}</p>
       <h3>{t('backup.confirmTitle')}</h3>
       <div className="restore-boundary"><Warning /><div><strong>{t('backup.restoreReplaces')}</strong><p>{t('backup.restoreBoundary')}</p></div></div>
       <label className="restore-confirm">{t('backup.confirmLabel')} <code>{phrase}</code><input aria-label={t('backup.confirmLabel')} value={confirmation} onChange={(event) => setConfirmation(event.target.value)} autoComplete="off" /></label>
@@ -170,7 +170,7 @@ function RecoveryWizard({ client, backups, currentRevision, initialId, onExit }:
     </div>}
 
     {step === 3 && result && <div className="wizard-panel wizard-done-panel">
-      <p className="eyebrow">STEP 4 / COMPLETE</p>
+      <p className="eyebrow">{t('section.step.4.complete')}</p>
       <h3><CheckCircle size={22} />{t('backup.doneTitle')}</h3>
       <p className="wizard-hint">{t('backup.doneHint')}</p>
       <dl className="backup-details"><div><dt>{t('backup.restoredLabel')}</dt><dd>{result.restoredBackupId}</dd></div><div><dt>{t('backup.safetyLabel')}</dt><dd>{result.safetyBackup.id}</dd></div></dl>
@@ -275,7 +275,7 @@ export default function BackupRecoveryPage({ client, refreshKey = 0 }: { client:
 
   if (wizardOpen) return <section className="backup-page">
     <header className="backup-heading compact-heading">
-      <div><p className="eyebrow">VAULT RESILIENCE / LOCAL ONLY</p><p>{t('backup.wizardHeading')}</p></div>
+      <div><p className="eyebrow">{t('section.vault.resilience.local.only')}</p><p>{t('backup.wizardHeading')}</p></div>
       <span className="boundary-badge"><ShieldCheck size={18} />{t('backup.localBound')}</span>
     </header>
     <RecoveryWizard
@@ -289,14 +289,14 @@ export default function BackupRecoveryPage({ client, refreshKey = 0 }: { client:
 
   return <section className="backup-page">
     <header className="backup-heading compact-heading">
-      <div><p className="eyebrow">VAULT RESILIENCE / LOCAL ONLY</p><p>{t('backup.heading')}</p></div>
+      <div><p className="eyebrow">{t('section.vault.resilience.local.only')}</p><p>{t('backup.heading')}</p></div>
       <span className="boundary-badge"><ShieldCheck size={18} />{t('backup.localBound')}</span>
     </header>
 
     {message && <div className={`backup-message ${message.kind}`} role="status">{message.kind === 'success' ? <CheckCircle /> : <Warning />}<span>{message.text}</span></div>}
 
     <section className="vault-control" aria-label={t('backup.vaultLifecycle')}>
-      <div><p className="eyebrow">CURRENT VAULT</p><h3>{vault?.displayName ?? t('backup.identifying')}</h3><p><code>{vault?.vaultId.slice(0, 18) ?? '—'}</code> · Schema {vault?.schemaVersion ?? '—'} · {vault?.externalChange ? t('backup.externalDetected') : t('backup.inSync')}</p></div>
+      <div><p className="eyebrow">{t('section.current.vault')}</p><h3>{vault?.displayName ?? t('backup.identifying')}</h3><p><code>{vault?.vaultId.slice(0, 18) ?? '—'}</code> · Schema {vault?.schemaVersion ?? '—'} · {vault?.externalChange ? t('backup.externalDetected') : t('backup.inSync')}</p></div>
       <div className="vault-path-actions"><label>{t('backup.vaultPathLabel')}<input aria-label={t('backup.vaultPathAria')} value={vaultPath} onChange={(event) => setVaultPath(event.target.value)} placeholder={t('backup.vaultPathPlaceholder')} /></label><div><button onClick={() => void vaultAction('validate')} disabled={Boolean(busy) || !vaultPath.trim()}>{t('backup.validate')}</button><button onClick={() => void vaultAction('create')} disabled={Boolean(busy) || !vaultPath.trim()}>{t('backup.create')}</button><button className="secondary-action" onClick={() => void vaultAction('switch')} disabled={Boolean(busy) || !vaultPath.trim()}>{t('backup.switch')}</button></div></div>
       <p className="vault-registry">{t('backup.registryNote', { count: registered.length })}</p>
     </section>
@@ -309,7 +309,7 @@ export default function BackupRecoveryPage({ client, refreshKey = 0 }: { client:
     </section>
 
     <section className="backup-timeline" aria-label={t('backup.historyLabel')}>
-      <header><div><p className="eyebrow">VERSION HISTORY / LOCAL + GIT</p><h3>{t('backup.historyLabel')}</h3></div><span>{timeline.length} records</span></header>
+      <header><div><p className="eyebrow">{t('section.version.history.local.git')}</p><h3>{t('backup.historyLabel')}</h3></div><span>{timeline.length} records</span></header>
       {history?.message && <div className="backup-message error" role="alert"><Warning /><span>{history.message}</span></div>}
       {timeline.length ? <ul className="timeline-list">{timeline.map((item) => <li key={`${item.kind}:${item.id}`} className={`timeline-${item.kind}`}>
         <span className="timeline-dot" aria-hidden="true" />
@@ -319,11 +319,11 @@ export default function BackupRecoveryPage({ client, refreshKey = 0 }: { client:
     </section>
 
     <div className="backup-layout">
-      <section className="backup-panel backup-history"><header><div><p className="eyebrow">VERIFIED SNAPSHOTS</p><h3>{t('backup.historyTitle')}</h3></div><span>{value?.backups.length ?? 0} records</span></header>
+      <section className="backup-panel backup-history"><header><div><p className="eyebrow">{t('section.verified.snapshots')}</p><h3>{t('backup.historyTitle')}</h3></div><span>{value?.backups.length ?? 0} records</span></header>
         {value?.backups.length ? <BackupList backups={value.backups} selectedId={selectedId} onSelect={(id) => { setSelectedId(id); setMessage(null) }} /> : <div className="backup-empty"><Database /><h3>{t('backup.noBackupTitle')}</h3><p>{t('backup.noBackupHint')}</p></div>}
       </section>
 
-      <section className="backup-panel recovery-panel"><header><div><p className="eyebrow">GUIDED RESTORE</p><h3>{t('backup.recoveryTitle')}</h3></div></header>
+      <section className="backup-panel recovery-panel"><header><div><p className="eyebrow">{t('section.guided.restore')}</p><h3>{t('backup.recoveryTitle')}</h3></div></header>
         {selected ? <>
           <p className="recovery-selected">{t('backup.selected')}<strong>{time(selected.created)}</strong><small>{selected.fileCount} files · {size(selected.sizeBytes)} · <span className={selected.integrity}>{selected.integrity}</span></small></p>
           <p className="wizard-hint">{t('backup.wizardHint')}</p>
@@ -334,7 +334,7 @@ export default function BackupRecoveryPage({ client, refreshKey = 0 }: { client:
     </div>
 
     <section className="git-backup" aria-label={t('backup.gitTitle')}>
-      <header><div><p className="eyebrow">OPTIONAL PRIVATE VERSIONING</p><h3>{t('backup.gitTitle')}</h3></div><GitBranch size={26} /></header>
+      <header><div><p className="eyebrow">{t('section.optional.private.versioning')}</p><h3>{t('backup.gitTitle')}</h3></div><GitBranch size={26} /></header>
       {git?.configured === false ? <p>{git.message} {t('backup.gitNotConfigured')}</p> : <><dl><div><dt>Branch</dt><dd>{git?.branch || '—'}</dd></div><div><dt>Upstream</dt><dd>{git?.upstream || t('backup.upstreamNone')}</dd></div><div><dt>Ahead / Behind</dt><dd>{git?.ahead ?? 0} / {git?.behind ?? 0}</dd></div><div><dt>Changes</dt><dd>{changes ? changes.changes.length : (git?.dirty.length ?? 0)}</dd></div></dl><label>{t('backup.commitLabel')}<input aria-label={t('backup.commitAria')} value={commitMessage} onChange={(event) => setCommitMessage(event.target.value)} /></label><div className="git-actions"><button className="secondary-action" onClick={() => void previewChanges()} disabled={Boolean(busy)}>{busy === 'changes' ? t('backup.reading') : t('backup.preview')}</button><button onClick={() => void gitAction('commit')} disabled={Boolean(busy) || !commitMessage.trim() || (changes !== null && !changes.can_commit)}>Commit</button><button onClick={() => void gitAction('pull')} disabled={Boolean(busy)}>Pull</button><button onClick={() => void gitAction('push')} disabled={Boolean(busy)}>Push</button></div></>}
       {changes && <div className="git-changes" aria-label={t('backup.changesLabel')}>
         {changes.message && <div className="backup-message error" role="alert"><Warning /><span>{changes.message}</span></div>}

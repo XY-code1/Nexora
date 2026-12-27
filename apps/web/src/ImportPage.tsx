@@ -7,7 +7,7 @@ export default function ImportPage({ client, onImported }: { client: ApiClient; 
   const t = useT()
   return <section className="import-page">
     <header className="backup-heading compact-heading">
-      <div><p className="eyebrow">IMPORT / CANDIDATE REVIEW</p><p>{t('import.heading')}</p></div>
+      <div><p className="eyebrow">{t('section.import.candidate.review')}</p><p>{t('import.heading')}</p></div>
       <span className="boundary-badge"><CheckCircle size={18} />{t('import.noAutoConfirm')}</span>
     </header>
     <ImportFlow client={client} onImported={onImported} />

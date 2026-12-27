@@ -59,7 +59,7 @@ function navigationActive(item: View, current: View) {
 type HubTab = { label: string; view: View; active: boolean }
 function HubTabs({ label, description, tabs, onSelect }: { label: string; description: string; tabs: HubTab[]; onSelect: (view: View) => void }) {
   return <section className="hub-bar" aria-label={label}>
-    <div><p className="eyebrow">{label}</p><p>{description}</p></div>
+    <div><p>{description}</p></div>
     <nav className="hub-tabs" aria-label={label}>
       {tabs.map((tab) => <button key={tab.view} className={tab.active ? 'active' : ''} aria-pressed={tab.active} onClick={() => onSelect(tab.view)}>{tab.label}</button>)}
     </nav>
@@ -92,7 +92,7 @@ function TokenGate({ error, connecting, onConnect }: TokenGateProps) {
 
   return <main className="gate" aria-labelledby="gate-title">
     <section className="gate-panel">
-      <p className="eyebrow">PERSONAL AI PROFILE / LOCAL</p>
+      <p className="eyebrow">{t('section.personal.ai.profile.local')}</p>
       <h1 id="gate-title">{t('gate.title')}</h1>
       <p>{t('gate.hint')}</p>
       <form onSubmit={(event) => void submit(event)} noValidate>
@@ -653,9 +653,9 @@ function App() {
     } finally { if (epoch === sessionEpoch.current) setSaving(false) }
   }
 
-  if (closed) return <main className="gate"><section className="gate-panel"><p className="eyebrow">PERSONAL AI PROFILE / CLOSED</p><h1>本地服务已关闭</h1><p>你的私人档案仍保存在本地。现在可以关闭此浏览器标签页。</p></section></main>
+  if (closed) return <main className="gate"><section className="gate-panel"><p className="eyebrow">{t('section.personal.ai.profile.closed')}</p><h1>{t('gate.stopped')}</h1><p>{t('gate.remains')}</p></section></main>
   if (!token) return <TokenGate error={gateError} connecting={connecting} onConnect={connect} />
-  if (firstRunResolving) return <main className="gate"><LoadingState label="正在确认首次启动进度…" /></main>
+  if (firstRunResolving) return <main className="gate"><LoadingState label={t('gate.resuming')} /></main>
   if (firstRun && client) return <FirstRunWizard
     client={client}
     vaultName={wizardVaultName}
@@ -842,7 +842,7 @@ function Human3Page({ value, loading }: { value: Human3Trend | null; loading: bo
   const t = useT()
   const dimensionNamesCopy = dimensionNames(t)
   if (loading || !value) return <Loading />
-  return <section className="visual-page"><header className="compact-heading"><div><p className="eyebrow">HUMAN 3.0 / REFLECTION</p><p className="disclaimer">{value.disclaimer}</p></div></header>
+  return <section className="visual-page"><header className="compact-heading"><div><p className="eyebrow">{t('section.human.3.0.reflection')}</p><p className="disclaimer">{value.disclaimer}</p></div></header>
     {value.points.length === 0 ? <div className="empty-card"><h3>{t('human3.emptyTitle')}</h3><p>{t('human3.emptyDetail')}</p></div> : <div className="human-points">{value.points.map((point) => <article key={point.date}><h3>{point.date}</h3><div className="score-bars">{value.dimensions.map((key) => <div key={key}><span>{dimensionNamesCopy[key] ?? key}</span><progress max="10" value={point.scores[key] ?? 0} /><strong>{point.scores[key] ?? '—'}</strong></div>)}</div><p>{point.summary}</p></article>)}</div>}
   </section>
 }

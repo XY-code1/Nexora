@@ -45,14 +45,14 @@ export default function ConversationalOnboardingPage({ value, loading, saving, o
 
   return <section className="onboarding-page">
     <header className="onboarding-heading compact-heading">
-      <div><p className="eyebrow">CONVERSATIONAL ONBOARDING / LOCAL ONLY</p><p>{t('onboarding.heading')}</p></div>
+      <div><p className="eyebrow">{t('section.conversational.onboarding.local.only')}</p><p>{t('onboarding.heading')}</p></div>
       <div className="onboarding-boundary"><ShieldCheck size={20} /><span><strong>Human confirmation required</strong><small>{t('onboarding.confirmNote')}</small></span></div>
     </header>
 
     <div className="onboarding-layout">
       <aside className="onboarding-progress-panel" aria-label={t('onboarding.progressLabel')}>
         <div className="progress-orbit" style={{ '--progress': `${percent * 3.6}deg` } as CSSProperties}><span><strong>{percent}%</strong><small>PROFILE SIGNAL</small></span></div>
-        <div className="progress-copy"><p className="eyebrow">PROFILE CALIBRATION</p><h3>{t('onboarding.answered', { answered, total: value.topics.length })}</h3><p>{value.notice}</p><div className="progress-line"><i style={{ width: `${percent}%` }} /></div></div>
+        <div className="progress-copy"><p className="eyebrow">{t('section.profile.calibration')}</p><h3>{t('onboarding.answered', { answered, total: value.topics.length })}</h3><p>{value.notice}</p><div className="progress-line"><i style={{ width: `${percent}%` }} /></div></div>
         <dl><div><dt>{t('onboarding.confirmed')}</dt><dd>{confirmed}</dd></div><div><dt>{t('onboarding.pending')}</dt><dd>{pending}</dd></div><div><dt>{t('onboarding.available')}</dt><dd>{available.length}</dd></div></dl>
       </aside>
       <main className="dialogue-space" aria-live="polite">
@@ -72,7 +72,7 @@ export default function ConversationalOnboardingPage({ value, loading, saving, o
       </main>
 
       <aside className="topic-map" aria-label={t('onboarding.topicsLabel')}>
-        <div><p className="eyebrow">PROFILE SIGNALS</p><h3>{t('onboarding.topicsTitle')}</h3><p>{t('onboarding.topicsHint')}</p></div>
+        <div><p className="eyebrow">{t('section.profile.signals')}</p><h3>{t('onboarding.topicsTitle')}</h3><p>{t('onboarding.topicsHint')}</p></div>
         <div className="topic-list">{value.topics.map((item, index) => {
           const isSkipped = skipped.includes(item.key)
           const isActive = item.key === topic?.key

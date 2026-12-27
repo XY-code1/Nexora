@@ -1,3 +1,4 @@
+import { useT } from '../i18n'
 import type { ReactNode } from 'react'
 
 /**
@@ -31,15 +32,18 @@ export function StateBlock({ tone = 'neutral', icon, title, description, action,
   </div>
 }
 
-export function LoadingState({ label = '正在读取本地数据…', rows = 3 }: { label?: string; rows?: number }) {
-  return <div className="skeletons" aria-label="加载中" role="status">
-    <span className="sr-only">{label}</span>
+export function LoadingState({ label, rows = 3 }: { label?: string; rows?: number }) {
+  const t = useT()
+  const text = label ?? t('common.loading')
+  return <div className="skeletons" aria-label={text} role="status">
+    <span className="sr-only">{text}</span>
     {Array.from({ length: rows }, (_, index) => <i key={index} />)}
   </div>
 }
 
-export function ErrorState({ title = '无法读取本地数据', description, action }: { title?: string; description?: string; action?: ReactNode }) {
-  return <StateBlock tone="error" title={title} description={description ?? '本地服务暂时不可用，请确认服务仍在运行后重试。'} action={action} />
+export function ErrorState({ title, description, action }: { title?: string; description?: string; action?: ReactNode }) {
+  const t = useT()
+  return <StateBlock tone="error" title={title ?? t('folio.unavailable')} description={description ?? t('folio.service')} action={action} />
 }
 
 export function EmptyState({ title, description, action, icon }: { title: string; description?: string; action?: ReactNode; icon?: ReactNode }) {

@@ -83,14 +83,14 @@ export default function GitHubBackupPage({ client }: Props) {
 
   return <section className="github-page">
     <header className="backup-heading compact-heading">
-      <div><p className="eyebrow">GITHUB PRIVATE BACKUP / ONBOARDING</p><p>{t('github.heading')}</p></div>
+      <div><p className="eyebrow">{t('section.github.private.backup.onboarding')}</p><p>{t('github.heading')}</p></div>
       <span className="boundary-badge"><ShieldCheck size={18} />{t('github.noToken')}</span>
     </header>
 
     {message && <div className={`backup-message ${message.kind}`} role="status">{message.kind === 'success' ? <CheckCircle /> : <Warning />}<span>{message.text}</span></div>}
 
     <section className="github-panel">
-      <header><p className="eyebrow">STATUS</p><h3>{t('github.statusTitle')}</h3></header>
+      <header><p className="eyebrow">{t('section.status')}</p><h3>{t('github.statusTitle')}</h3></header>
       <dl className="github-status">
         <div><dt>Client ID</dt><dd>{status?.configured ? t('github.configured') : t('github.notConfigured')}</dd></div>
         <div><dt>{t('github.sessionLabel')}</dt><dd>{status?.sessionActive ? t('github.sessionActive') : t('github.notAuthorized')}</dd></div>
@@ -101,19 +101,19 @@ export default function GitHubBackupPage({ client }: Props) {
     </section>
 
     <section className="github-panel">
-      <header><p className="eyebrow">STEP 1 / OAUTH APP</p><h3>{t('github.step1')}</h3></header>
+      <header><p className="eyebrow">{t('section.step.1.oauth.app')}</p><h3>{t('github.step1')}</h3></header>
       <label className="provider-field">Client ID<input aria-label="GitHub OAuth Client ID" value={clientId} onChange={(event) => setClientId(event.target.value)} placeholder="Iv1.xxxxxxxx" /></label>
       <button className="secondary-action" onClick={() => void saveClientId()} disabled={Boolean(busy) || !clientId.trim()}>{t('github.saveClientId')}</button>
       <small>{t('github.clientIdHint')}</small>
     </section>
 
     <section className="github-panel">
-      <header><p className="eyebrow">STEP 2 / DEVICE FLOW</p><h3>{t('github.step2')}</h3></header>
+      <header><p className="eyebrow">{t('section.step.2.device.flow')}</p><h3>{t('github.step2')}</h3></header>
       {code ? <div className="github-code"><strong>{code.userCode}</strong><span>{t('github.codeHint', { seconds: code.expiresIn, uri: code.verificationUri })}</span><button className="primary-action" onClick={() => void poll()} disabled={Boolean(busy)}>{busy === 'poll' ? t('github.confirming') : t('github.authorizedContinue')}</button></div> : <button className="primary-action" onClick={() => void startDevice()} disabled={Boolean(busy) || !status?.configured}>{t('github.startDevice')}</button>}
     </section>
 
     <section className="github-panel">
-      <header><p className="eyebrow">STEP 3 / VERIFY &amp; CONNECT</p><h3>{t('github.step3')}</h3></header>
+      <header><p className="eyebrow">{t('section.step.3.verify.amp.connect')}</p><h3>{t('github.step3')}</h3></header>
       {!status?.sessionActive ? <p className="muted">{t('github.needAuth')}</p> : <>
         <label className="provider-field">{t('github.repository')}<select aria-label={t('github.repository')} value={selected} onChange={(event) => setSelected(event.target.value)}><option value="">{t('github.selectRepo')}</option>{repos.map((item) => <option key={item.fullName} value={item.fullName}>{item.fullName}{item.private ? t('github.privateTag') : t('github.publicTag')}</option>)}</select></label>
         <div className="github-actions">

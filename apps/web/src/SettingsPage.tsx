@@ -59,7 +59,7 @@ export default function SettingsPage({ client, language, onLanguage, highContras
 
   return <section className="settings-page" aria-label={t('settings.title')}>
     <header className="settings-heading">
-      <div><p className="eyebrow">NEXORA / SETTINGS</p><h2>{t('settings.title')}</h2><p>{t('settings.intro')}</p></div>
+      <div><p className="eyebrow">{t('section.nexora.settings')}</p><h2>{t('settings.title')}</h2><p>{t('settings.intro')}</p></div>
       <button className="secondary-action" onClick={onOpenConcepts}>{t('settings.concepts')}</button>
     </header>
 

@@ -725,6 +725,11 @@ html.high-contrast .topbar,html.high-contrast .sidebar{border-color:rgba(255,255
 .reading-room.focused .memory-content-panel p { line-height:1.95; font-size:1.08rem }
 .reading-room .reader-mode button { min-height:40px }
 .reading-room .candidate-row[aria-pressed=true] { box-shadow:inset 3px 0 #78dde7 }
+main .compact-heading { flex-wrap:wrap; row-gap:12px; overflow-wrap:anywhere }
+main .compact-heading > * { min-width:0 }
+main .eyebrow { line-height:1.55; letter-spacing:.08em }
+main .state-block,.notice { overflow-wrap:anywhere; line-height:1.6 }
+main .state-block .state-copy { min-width:0 }
 .folio.profile-start aside .desk-link { margin:4px 0 }
 .reading-room .review-heading.compact-heading { padding:10px 0; margin:0 }
 .reading-room .review-heading .review-stats { display:flex; width:auto; gap:18px }
