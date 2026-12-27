@@ -9,6 +9,7 @@ import { clearReflectionDraft } from './reflectionDraft'
 import SecurityCenterPage from './SecurityCenterPage'
 import MonthlyTrendPage from './MonthlyTrendPage'
 import GrowthDashboard from './GrowthDashboard'
+import DailyCapture from './components/DailyCapture'
 import OverviewPage from './OverviewPage'
 import BackupRecoveryPage from './BackupRecoveryPage'
 import GitHubBackupPage from './GitHubBackupPage'
@@ -135,6 +136,9 @@ function App() {
   const [wizardVaultId, setWizardVaultId] = useState('')
   const [navigationAnnouncement, setNavigationAnnouncement] = useState('')
   const [externalChange, setExternalChange] = useState(false)
+  const [capture, setCapture] = useState<'note' | 'profile' | null>(null)
+  const candidateRequest = useRef(0)
+  const captureGuard = useRef<(() => boolean) | null>(null)
   const [vaultEpoch, setVaultEpoch] = useState(0)
   const [language, changeLanguage] = useLanguage()
   const t = useT()
@@ -168,9 +172,12 @@ function App() {
   const client = useMemo(() => token ? new ApiClient(token) : null, [token])
   const selected = memories.find((memory) => memory.id === selectedId) ?? null
 
-  function applyMemories(result: Memory[]) {
+  function applyMemories(result: Memory[], preferred?: string) {
     setMemories(result)
-    const nextId = result.some((item) => item.id === selectedId) ? selectedId : result[0]?.id ?? null
+    const target = preferred ?? selectedId
+    const missing = preferred !== undefined && !result.some(item => item.id === preferred)
+    const nextId = missing ? null : result.some(item => item.id === target) ? target : result[0]?.id ?? null
+    if (missing) setNotice({ kind: 'error', text: t('daily.missing') })
     setSelectedId(nextId)
     setDraft(result.find((item) => item.id === nextId)?.content ?? '')
     setRejectionReason('')
@@ -285,6 +292,10 @@ function App() {
 
   useEffect(() => {
     function onRouteChange() {
+      if (captureGuard.current && !captureGuard.current()) {
+        window.history.replaceState(null, '', VIEW_ROUTES[viewRef.current])
+        return
+      }
       const next = viewFromHash(window.location.hash)
       if (!next) {
         window.history.replaceState(null, '', `${window.location.pathname}${window.location.search}${VIEW_ROUTES.overview}`)
@@ -365,24 +376,25 @@ function App() {
     }
   }, [navigationOpen])
 
-  async function loadCandidates() {
+  async function loadCandidates(preferred?: string) {
     if (!client) return
+    const request = ++candidateRequest.current
     const epoch = sessionEpoch.current
     const signal = sessionAbort.current?.signal
     setLoading(true)
     try {
       const [result, stats] = await Promise.all([client.listCandidates(signal), client.memoryStats(signal)])
-      if (epoch !== sessionEpoch.current || signal?.aborted) return false
-      applyMemories(result)
+      if (request !== candidateRequest.current || epoch !== sessionEpoch.current || signal?.aborted) return false
+      applyMemories(result, preferred)
       setMemoryStats(stats)
     } catch (error) {
-      if (epoch !== sessionEpoch.current || signal?.aborted) return false
+      if (request !== candidateRequest.current || epoch !== sessionEpoch.current || signal?.aborted) return false
       if (error instanceof ApiError && error.status === 401) {
         disconnect(t('app.sessionExpired'))
       } else {
         setNotice({ kind: 'error', text: messageFor(error) })
       }
-    } finally { if (epoch === sessionEpoch.current) setLoading(false) }
+    } finally { if (request === candidateRequest.current && epoch === sessionEpoch.current) setLoading(false) }
   }
 
   async function refreshAfterExternal() {
@@ -393,12 +405,16 @@ function App() {
   }
 
   function disconnect(message = '') {
+    setCapture(null)
     sessionEpoch.current += 1
     mountedRef.current = false
     viewRequest.current += 1
     visualAbort.current?.abort()
     sessionAbort.current?.abort()
     setToken('')
+    setLoading(false)
+    setSaving(false)
+    setRejectionReason('')
     setMemories([])
     setMemoryStats({ candidateMemories: 0, pendingReview: 0, confirmedMemories: 0 })
     setSelectedId(null)
@@ -414,7 +430,7 @@ function App() {
     setGateError(message)
   }
 
-  async function openView(next: View, updateRoute = true, compete = true) {
+  async function openView(next: View, updateRoute = true, compete = true, preferred?: string) {
     if (!client) return
     // 月度复盘有未保存内容时，应用内导航前提醒；草稿仍留在本机以便恢复。
     if (compete && view === 'reflection' && next === 'reflection' && reflectionDirty) return
@@ -427,6 +443,7 @@ function App() {
     if (updateRoute && window.location.hash !== VIEW_ROUTES[next]) {
       window.history.pushState(null, '', `${window.location.pathname}${window.location.search}${VIEW_ROUTES[next]}`)
     }
+    setCapture(null)
     setView(next)
     if (compete) userNavigatedRef.current = true
     setNotice(null)
@@ -437,7 +454,15 @@ function App() {
       viewRequest.current += 1
     }
     setVisualLoading(null)
-    if (next === 'review') { void loadCandidates(); return }
+    if (next === 'review') {
+      if (preferred) {
+        setSelectedId(null)
+        setDraft('')
+        setRejectionReason('')
+      }
+      void loadCandidates(preferred)
+      return
+    }
     if (next === 'graph' || next === 'timeline' || next === 'growth' || next === 'backup' || next === 'overview' || next === 'connections' || next === 'providers' || next === 'import' || next === 'github' || next === 'data' || next === 'settings') return
     const controller = new AbortController()
     visualAbort.current = controller
@@ -666,6 +691,8 @@ function App() {
       <header className="topbar">
         <h1 ref={titleRef} tabIndex={-1}>{titles[view]}</h1>
         <div className="topbar-actions">
+          {(view === 'graph' || view === 'timeline' || view === 'profile') &&
+            <button className="daily-trigger" onClick={() => setCapture('note')} aria-label={t('desk.write')}>＋ <span>{t('desk.write')}</span></button>}
           <label className="language-switch">
             <span className="sr-only">{t('topbar.language')}</span>
             <select aria-label={t('topbar.language')} value={language} onChange={(event) => changeLanguage(event.target.value as Language)}>
@@ -710,9 +737,9 @@ function App() {
             { label: t('nav.timeline'), view: 'timeline', active: view === 'timeline' },
             { label: t('nav.review'), view: 'review', active: view === 'review' },
           ]} onSelect={(next) => void openView(next)} />
-          {view === 'graph' && <Suspense fallback={<LoadingState label={t('memory.graph.chunkLoading')} />}><MemoryGraphPage client={client!} onImport={() => void openView('import')} onReview={(id) => { const memory = memories.find((item) => item.id === id); if (memory) { setSelectedId(memory.id); setDraft(memory.content); setRejectionReason('') } void openView('review') }} /></Suspense>}
+          {view === 'graph' && <Suspense fallback={<LoadingState label={t('memory.graph.chunkLoading')} />}><MemoryGraphPage key={vaultEpoch} client={client!} onImport={() => void openView('import')} onReview={id => void openView('review', true, true, id)} /></Suspense>}
           {view === 'review' && <MemoryReviewPage memories={memories} stats={memoryStats} selected={selected} draft={draft} rejectionReason={rejectionReason} loading={loading} saving={saving} onSelect={(memory) => { setSelectedId(memory.id); setDraft(memory.content); setRejectionReason('') }} onDraft={setDraft} onRejectionReason={setRejectionReason} onSave={save} onAct={act} onOnboarding={() => void openView('profile')} />}
-          {view === 'timeline' && <MemoryTimelinePage client={client!} onReview={(id) => { const memory = memories.find((item) => item.id === id); if (memory) { setSelectedId(memory.id); setDraft(memory.content); setRejectionReason('') } void openView('review') }} />}
+          {view === 'timeline' && <MemoryTimelinePage key={vaultEpoch} client={client!} onReview={id => void openView('review', true, true, id)} />}
         </>}
         {(view === 'reflection' || view === 'monthly') && <>
           <HubTabs label={t('title.reflection')} description={t('hub.reflection.desc')} tabs={[
@@ -747,20 +774,29 @@ function App() {
           {view === 'connections' && client && <AIConnectionsPage client={client} />}
           {view === 'providers' && client && <ProviderAuthPage client={client} />}
         </>}
-        {view === 'profile' && <ProfilePage pending={memoryStats.pendingReview} onImport={() => void openView('import')} value={profileView} loading={visualLoading === 'profile'} onGraph={() => void openView('graph')} onReview={() => void openView('review')} onTimeline={() => void openView('timeline')} />}
+        {view === 'profile' && <ProfilePage onGuide={() => setCapture('profile')} pending={memoryStats.pendingReview} onImport={() => void openView('import')} value={profileView} loading={visualLoading === 'profile'} onGraph={() => void openView('graph')} onReview={() => void openView('review')} onTimeline={() => void openView('timeline')} />}
         {view === 'privacy' && <SecurityCenterPage value={securityView} loading={visualLoading === 'privacy'} saving={saving} credential={clientCredential} onAuthorize={authorizeSecurityClient} onScopes={updateSecurityScopes} onRevoke={revokeSecurityClient} onQuery={querySecurityEvents} onClearCredential={() => setClientCredential('')} />}
-        {view === 'overview' && client && <OverviewPage client={client} onImported={() => void loadCandidates()} onNavigate={(next) => void openView(next)} refreshKey={vaultEpoch} />}
+        {view === 'overview' && client && <OverviewPage client={client} onCapture={() => setCapture('note')} onNavigate={(next) => void openView(next)} refreshKey={vaultEpoch} />}
         {view === 'settings' && client && <SettingsPage client={client} language={language} onLanguage={changeLanguage} highContrast={highContrast} onHighContrast={setHighContrast} onOpenConcepts={() => setConceptOpen(true)} onNavigate={(next) => void openView(next)} />}
       </div>
     </section>
 
+    {capture && client && <DailyCapture client={client} mode={capture} guard={captureGuard}
+      onClose={changed => {
+        setCapture(null)
+        if (changed) {
+          void loadCandidates()
+          setVaultEpoch(n => n + 1)
+        }
+      }}
+      onReview={id => void openView('review', true, true, id)} />}
     <ConceptGuide open={conceptOpen} onClose={() => setConceptOpen(false)} />
   </main>
 }
 
 function Loading() { const t = useT(); return <LoadingState label={t('app.readingProfile')} /> }
 
-function ProfilePage({ pending, onImport, value, loading, onGraph, onReview, onTimeline }: { pending: number; onImport: () => void; value: ProfileOverview | null; loading: boolean; onGraph: () => void; onReview: () => void; onTimeline: () => void }) {
+function ProfilePage({ onGuide, pending, onImport, value, loading, onGraph, onReview, onTimeline }: { onGuide: () => void; pending: number; onImport: () => void; value: ProfileOverview | null; loading: boolean; onGraph: () => void; onReview: () => void; onTimeline: () => void }) {
   const t = useT()
   if (loading || !value) return <Loading />
   if (!value.protected && !value.sections.some(section => section.items.length)) {
@@ -772,6 +808,7 @@ function ProfilePage({ pending, onImport, value, loading, onGraph, onReview, onT
       <button className="primary-action" onClick={pending ? onReview : onImport}>
         {pending ? t('app.goReview') : t('desk.import')}
       </button>
+      <button className="desk-link" onClick={onGuide}>{t('daily.guide')}</button>
       <button className="desk-link" onClick={onTimeline}>{t('app.viewLifecycle')}</button>
     </section>
   }
@@ -787,6 +824,7 @@ function ProfilePage({ pending, onImport, value, loading, onGraph, onReview, onT
         <button className="primary-action" onClick={pending ? onReview : onImport}>
           {pending ? t('app.goReview') : t('nav.import')}
         </button>
+        <button className="desk-link" onClick={onGuide}>{t('daily.guide')}</button>
         <button className="desk-link" onClick={onGraph}><Network size={20} />{t('nav.graph')}</button>
       </aside>
     </div>}

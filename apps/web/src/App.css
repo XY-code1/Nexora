@@ -558,7 +558,7 @@ html.high-contrast .topbar,html.high-contrast .sidebar{border-color:rgba(255,255
 .note-modal header button { width:44px; height:44px; border:0; background:none; color:#cbdaeb; font-size:26px }
 .note-modal .intelligence-core { width:52px; margin:auto }
 .note-editor { display:grid; gap:16px }
-.note-editor textarea { width:100%; min-height:160px; resize:vertical; padding:18px; color:#edf6ff;
+.note-editor textarea,.daily-profile textarea { width:100%; min-height:160px; resize:vertical; padding:18px; color:#edf6ff;
   font:inherit; line-height:1.7; background:#091220; border:1px solid #405878; border-radius:14px }
 .note-editor textarea::placeholder { color:#92a6c3 }
 .note-editor button { justify-self:end }
@@ -601,3 +601,19 @@ html.high-contrast .topbar,html.high-contrast .sidebar{border-color:rgba(255,255
   .app-shell .sidebar .nav-group { margin-bottom:6px }
   .app-shell .sidebar-privacy-note { display:none }
 }
+
+/* Daily capture is shared by Overview, Memory and Profile. */
+.note-modal header,.daily-totals { display:flex; align-items:center; justify-content:space-between; gap:10px }
+.note-modal h2 { margin:0; font-size:1.25rem }
+.note-modal>p { color:#b1c2d9; line-height:1.65; margin:10px 0 22px }
+.daily-profile { display:grid; gap:16px; line-height:1.6 }
+.daily-profile h3 { margin:0; font-size:1.06rem }
+.daily-profile textarea { min-height:130px }
+.daily-totals { flex-wrap:wrap; padding-block:12px; border-block:1px solid var(--border-subtle); font-size:.87rem; color:#abc8de }
+.daily-consent { display:flex; align-items:flex-start; gap:10px; font-size:.9rem; color:#c6d7ec }
+.daily-consent input { flex:none; margin-top:3px; width:18px; height:18px; accent-color:var(--color-cyan) }
+.daily-profile [role=alert] { color:#ffadbb }
+.daily-trigger { border:none; background:transparent; color:#73e8ed; min-height:44px; min-width:44px; border-radius:10px }
+.daily-trigger:hover { background:#172c40 }
+.daily-profile .desk-link { margin:auto }
+@media(max-width:600px) { .daily-trigger span { display:none } }

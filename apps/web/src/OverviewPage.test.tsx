@@ -41,7 +41,7 @@ function makeClient(overrides: Record<string, unknown> = {}): ApiClient {
 describe('overview command center', () => {
   it('prioritises pending memory review and routes the action', async () => {
     const onNavigate = vi.fn()
-    render(<OverviewPage client={makeClient()} onNavigate={onNavigate} />)
+    render(<OverviewPage onCapture={vi.fn()} client={makeClient()} onNavigate={onNavigate} />)
     expect(await screen.findByText('最近的记忆变化')).toBeInTheDocument()
     expect(screen.getByText('审核候选记忆')).toBeInTheDocument()
     fireEvent.click(screen.getByRole('button', { name: /审核候选记忆/ }))
@@ -50,7 +50,7 @@ describe('overview command center', () => {
 
   it('shows unknown Vault and inactive AI states without false healthy claims', async () => {
     const inactive = { ...activeClient, activity: 'never_connected' as const }
-    render(<OverviewPage client={makeClient({
+    render(<OverviewPage onCapture={vi.fn()} client={makeClient({
       vaultStatus: vi.fn().mockRejectedValue(new Error('offline')),
       overview: vi.fn().mockResolvedValue(overview({ clients: { total: 1, active: [inactive] } })),
     })} onNavigate={vi.fn()} />)
@@ -59,20 +59,20 @@ describe('overview command center', () => {
   })
 
   it('renders the honest empty activity state', async () => {
-    render(<OverviewPage client={makeClient()} onNavigate={vi.fn()} />)
+    render(<OverviewPage onCapture={vi.fn()} client={makeClient()} onNavigate={vi.fn()} />)
     expect(await screen.findByText('还没有记忆动态')).toBeInTheDocument()
     expect(screen.getByRole('button', { name: /记忆时间线/ })).toBeInTheDocument()
   })
 
   it('surfaces overview load failures', async () => {
-    render(<OverviewPage client={makeClient({ overview: vi.fn().mockRejectedValue(new Error('local service offline')) })} onNavigate={vi.fn()} />)
+    render(<OverviewPage onCapture={vi.fn()} client={makeClient({ overview: vi.fn().mockRejectedValue(new Error('local service offline')) })} onNavigate={vi.fn()} />)
     expect(await screen.findByText('无法加载总览')).toBeInTheDocument()
     expect(screen.getByText('local service offline')).toBeInTheDocument()
   })
 
   it('localises the primary workspace content', async () => {
     setLanguage('en')
-    render(<OverviewPage client={makeClient()} onNavigate={vi.fn()} />)
+    render(<OverviewPage onCapture={vi.fn()} client={makeClient()} onNavigate={vi.fn()} />)
     expect(await screen.findByText('Recent memory changes')).toBeInTheDocument()
     expect(screen.getByText('Review candidate memories')).toBeInTheDocument()
     expect(screen.getByText('Memory Timeline')).toBeInTheDocument()
@@ -86,7 +86,7 @@ it('routes a blank workspace to import and distinguishes missing data from error
     timeline: vi.fn().mockRejectedValueOnce(new Error('offline')).mockResolvedValue([]),
     backups: vi.fn().mockRejectedValueOnce(new Error('offline')).mockResolvedValue({ backups: [{ integrity: 'invalid' }] }),
   })
-  render(<OverviewPage client={client} onNavigate={onNavigate} />)
+  render(<OverviewPage onCapture={vi.fn()} client={client} onNavigate={onNavigate} />)
   fireEvent.click(await screen.findByRole('button', { name: '导入第一份资料' }))
   expect(onNavigate).toHaveBeenCalledWith('import')
   expect(screen.queryByText('还没有记忆动态')).not.toBeInTheDocument()

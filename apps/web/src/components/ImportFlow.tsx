@@ -6,7 +6,7 @@ import { useT } from '../i18n'
 import { StateBlock } from './StateBlocks'
 
 type Format = 'markdown' | 'json'
-type Props = { client: ApiClient; onImported?: () => void; context?: 'workspace' | 'onboarding' | 'capture'; onDirty?: (dirty: boolean) => void; onContinue?: () => void; onSkip?: () => void; onBusyChange?: (busy: boolean) => void }
+type Props = { client: ApiClient; onImported?: (id: string) => void; context?: 'workspace' | 'onboarding' | 'capture'; onDirty?: (dirty: boolean) => void; onContinue?: () => void; onSkip?: () => void; onBusyChange?: (busy: boolean) => void }
 
 function sampleContent(format: Format, t: (key: string) => string): string {
   return format === 'markdown' ? t('import.sampleMd') : t('import.sampleJson')
@@ -66,7 +66,7 @@ export default function ImportFlow({ client, onImported, onDirty, context = 'wor
       }
       setResult(imported)
       onDirty?.(false)
-      if (imported.created.length) onImported?.()
+      if (imported.created.length) onImported?.(imported.created[0].id)
     }
     catch (reason) { setError(reason instanceof Error ? reason.message : t('import.importFailed')) }
     finally { changeBusy('') }

@@ -74,3 +74,5 @@ Import is a standalone Knowledge destination (#/import). Overview prioritizes re
 Quick notes reuse Markdown preview and selected candidate import with source quick-note. Drafts stay in component memory. The interactive canvas is decorative; only graph edges with backend evidence are highlighted. Profile links to the graph instead of drawing example relationships.
 
 P2 compact shell: language stays in the header, workspace options group contrast, candidate refresh and session controls. The guide remains in the sidebar and Settings. The mobile drawer restores focus to the current destination including Settings and closes on desktop resize.
+
+Phase 3: Overview, Graph, Timeline and Profile share a transient Quick Note dialog. Profile questions reuse onboarding state and the explicit consent endpoint, without reopening first-run or changing completion markers. Only submitted candidates survive closing. Review requests use the returned candidate ID in memory and ignore superseded list responses. Browser history navigation checks unsaved drafts. Missing targeted candidates require explicit reselection. No new schema, provider or permission changes.
