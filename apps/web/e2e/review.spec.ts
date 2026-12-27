@@ -20,6 +20,13 @@ test('Memory Review search, filters and responsive layout', async ({ page }) => 
   await page.getByText('来源与变更记录', { exact: true }).click()
   await expect(page.locator('.trace-log')).toContainText('memory.candidate_created')
   await page.getByText('来源与变更记录', { exact: true }).click()
+  await page.getByRole('button', { name: '专注阅读' }).click()
+  await expect(page.locator('.candidate-queue')).toBeHidden()
+  await expect(page.locator('.review-filters')).toBeHidden()
+  await expect(page.getByRole('heading', { name: '回答风格' })).toBeVisible()
+  await page.screenshot({ path: resolve(shots, 'focus-1440.png'), animations: 'disabled' })
+  await page.keyboard.press('Escape')
+  await expect(page.locator('.candidate-queue')).toBeVisible()
   await page.getByLabel('搜索候选记忆').fill('没有这条记忆')
   await expect(page.locator('.inspector-actions')).toHaveCount(0)
   await expect(page.getByText('没有匹配结果')).toBeVisible()
@@ -50,6 +57,24 @@ test('refresh and navigation preserve a declined review discard', async ({ page 
   await expect(editor).toHaveValue('未保存的审核修改')
   expect(prompts).toBe(2)
   await expect(page.getByRole('button', { name: '确认记忆' })).toBeDisabled()
+})
+
+test('failed refresh blocks stale decisions and retry clears the error', async ({ page }) => {
+  await page.goto('/#/memory-review')
+  await page.getByLabel('本地启动令牌').fill('e2e-token')
+  await page.getByRole('button', { name: '连接审核空间' }).click()
+  const confirm = page.getByRole('button', { name: '确认记忆', exact: true })
+  await expect(confirm).toBeEnabled()
+  await page.route('**/api/v1/memory-stats', route => route.fulfill({
+    status: 503, json: { error: { message: 'Unavailable' } },
+  }), { times: 1 })
+  await page.getByLabel('工作空间选项').click()
+  await page.getByRole('button', { name: '同步候选记忆' }).click()
+  await expect(page.locator('.notice.error')).toBeVisible()
+  await expect(confirm).toBeDisabled({ timeout: 1500 })
+  await page.getByRole('button', { name: '刷新数据' }).click()
+  await expect(confirm).toBeEnabled()
+  await expect(page.locator('.notice.error')).toHaveCount(0)
 })
 
 test('审核候选记忆：编辑后确认', async ({ page }) => {
