@@ -76,3 +76,6 @@ Quick notes reuse Markdown preview and selected candidate import with source qui
 P2 compact shell: language stays in the header, workspace options group contrast, candidate refresh and session controls. The guide remains in the sidebar and Settings. The mobile drawer restores focus to the current destination including Settings and closes on desktop resize.
 
 Phase 3: Overview, Graph, Timeline and Profile share a transient Quick Note dialog. Profile questions reuse onboarding state and the explicit consent endpoint, without reopening first-run or changing completion markers. Only submitted candidates survive closing. Review requests use the returned candidate ID in memory and ignore superseded list responses. Browser history navigation checks unsaved drafts. Missing targeted candidates require explicit reselection. No new schema, provider or permission changes.
+
+Phase 4 — Review uses a filtered queue, explicit human decisions, Alt+Up/Down navigation and a reading pane with expandable metadata. History is loaded on demand from the latest 100 memory events by exact memory ID. Graph topic focus is restricted to API edges with tag evidence; filters do not create relationships.
+Review refresh and session controls check for unsaved edits. Timeline distinguishes unverified audit status.

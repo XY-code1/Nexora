@@ -172,6 +172,20 @@ function App() {
   const client = useMemo(() => token ? new ApiClient(token) : null, [token])
   const selected = memories.find((memory) => memory.id === selectedId) ?? null
 
+  const reviewDirty = useRef(false)
+  useEffect(() => {
+    function warn(event: BeforeUnloadEvent) {
+      if (!reviewDirty.current) return
+      event.preventDefault()
+      event.returnValue = true
+    }
+    window.addEventListener('beforeunload', warn)
+    return () => window.removeEventListener('beforeunload', warn)
+  }, [])
+  useEffect(() => {
+    reviewDirty.current = view === 'review' && !!selected && (draft !== selected.content || !!rejectionReason.trim())
+  }, [view, selected, draft, rejectionReason])
+
   function applyMemories(result: Memory[], preferred?: string) {
     setMemories(result)
     const target = preferred ?? selectedId
@@ -397,7 +411,16 @@ function App() {
     } finally { if (request === candidateRequest.current && epoch === sessionEpoch.current) setLoading(false) }
   }
 
+  function mayDiscardReview() {
+    return !reviewDirty.current || window.confirm(t('explore.discard'))
+  }
+
+  function refreshQueue() {
+    if (!saving && mayDiscardReview()) void loadCandidates()
+  }
+
   async function refreshAfterExternal() {
+    if (saving || !mayDiscardReview()) return
     setExternalChange(false)
     await loadCandidates()
     if (view !== 'review' && view !== 'overview' && view !== 'backup') await openView(view, false)
@@ -432,6 +455,14 @@ function App() {
 
   async function openView(next: View, updateRoute = true, compete = true, preferred?: string) {
     if (!client) return
+    if (compete && reviewDirty.current) {
+      if (next === 'review') return
+      if (!window.confirm(t('explore.discard'))) {
+        if (!updateRoute) window.history.replaceState(null, '', VIEW_ROUTES.review)
+        return
+      }
+      reviewDirty.current = false
+    }
     // 月度复盘有未保存内容时，应用内导航前提醒；草稿仍留在本机以便恢复。
     if (compete && view === 'reflection' && next === 'reflection' && reflectionDirty) return
     if (compete && view === 'reflection' && next !== 'reflection' && reflectionDirty) {
@@ -571,8 +602,8 @@ function App() {
     } catch (error) { if (epoch === sessionEpoch.current && !signal?.aborted) handleMutationError(error); return false } finally { if (epoch === sessionEpoch.current) setSaving(false) }
   }
 
-  async function act(action: 'confirm' | 'reject') {
-    if (!client || !selected) return false
+  async function act(action: 'confirm' | 'reject', nextId?: string) {
+    if (!client || !selected || saving || loading || draft !== selected.content) return false
     const label = action === 'confirm' ? t('app.confirmMemory') : t('app.rejectMemory')
     if (!window.confirm(label)) return false
     const epoch = sessionEpoch.current
@@ -582,7 +613,11 @@ function App() {
       await client.action(selected.id, action, selected.revision, rejectionReason.trim(), signal)
       if (epoch !== sessionEpoch.current || signal?.aborted) return false
       setNotice({ kind: 'success', text: t(action === 'confirm' ? 'app.memoryConfirmed' : 'app.memoryRejected') })
-      await loadCandidates()
+      setMemories(items => items.filter(item => item.id !== selected.id))
+      setSelectedId(null)
+      setDraft('')
+      setRejectionReason('')
+      await loadCandidates(nextId)
       return true
     } catch (error) { if (epoch === sessionEpoch.current && !signal?.aborted) handleMutationError(error); return false } finally { if (epoch === sessionEpoch.current) setSaving(false) }
   }
@@ -598,7 +633,7 @@ function App() {
   }
 
   async function shutdown() {
-    if (!client || !window.confirm(t('app.confirmShutdown'))) return
+    if (!client || !mayDiscardReview() || !window.confirm(t('app.confirmShutdown'))) return
     const epoch = sessionEpoch.current
     const signal = sessionAbort.current?.signal
     setSaving(true)
@@ -718,10 +753,10 @@ function App() {
                   tools.open = false
                   tools.querySelector('summary')?.focus()
                 }
-                void loadCandidates()
+                refreshQueue()
               }}>{t('topbar.refreshCandidates')}</button>
               <hr />
-              <button className="text-button" onClick={() => disconnect()}>{t('topbar.disconnect')}</button>
+              <button className="text-button" disabled={saving} onClick={() => { if (mayDiscardReview()) disconnect() }}>{t('topbar.disconnect')}</button>
               <button className="text-button danger-link" onClick={() => void shutdown()} disabled={saving}>{t('topbar.shutdown')}</button>
             </div>
           </details>
@@ -729,7 +764,7 @@ function App() {
       </header>
       <div className="content-shell">
         {externalChange && <div className="external-banner" role="status"><Warning size={20} /><span>{t('external.banner')}</span><button className="text-button" onClick={() => void refreshAfterExternal()}>{t('external.refresh')}</button><button className="text-button" onClick={() => setExternalChange(false)}>{t('external.dismiss')}</button></div>}
-        {notice && <div className={`notice ${notice.kind}`} role="status"><span>{notice.text}</span>{notice.kind === 'error' && <button onClick={() => void loadCandidates()}>{t('common.refresh')}</button>}</div>}
+        {notice && <div className={`notice ${notice.kind}`} role="status"><span>{notice.text}</span>{notice.kind === 'error' && <button onClick={refreshQueue}>{t('common.refresh')}</button>}</div>}
 
         {(view === 'graph' || view === 'review' || view === 'timeline') && <>
           <HubTabs label={t('title.memory')} description={t('hub.memory.desc')} tabs={[
@@ -738,7 +773,7 @@ function App() {
             { label: t('nav.review'), view: 'review', active: view === 'review' },
           ]} onSelect={(next) => void openView(next)} />
           {view === 'graph' && <Suspense fallback={<LoadingState label={t('memory.graph.chunkLoading')} />}><MemoryGraphPage key={vaultEpoch} client={client!} onImport={() => void openView('import')} onReview={id => void openView('review', true, true, id)} /></Suspense>}
-          {view === 'review' && <MemoryReviewPage memories={memories} stats={memoryStats} selected={selected} draft={draft} rejectionReason={rejectionReason} loading={loading} saving={saving} onSelect={(memory) => { setSelectedId(memory.id); setDraft(memory.content); setRejectionReason('') }} onDraft={setDraft} onRejectionReason={setRejectionReason} onSave={save} onAct={act} onOnboarding={() => void openView('profile')} />}
+          {view === 'review' && <MemoryReviewPage client={client!} memories={memories} stats={memoryStats} selected={selected} draft={draft} rejectionReason={rejectionReason} loading={loading} saving={saving} onSelect={(memory) => { setSelectedId(memory.id); setDraft(memory.content); setRejectionReason('') }} onDraft={setDraft} onRejectionReason={setRejectionReason} onSave={save} onAct={act} onOnboarding={() => void openView('profile')} />}
           {view === 'timeline' && <MemoryTimelinePage key={vaultEpoch} client={client!} onReview={id => void openView('review', true, true, id)} />}
         </>}
         {(view === 'reflection' || view === 'monthly') && <>

@@ -617,3 +617,74 @@ html.high-contrast .topbar,html.high-contrast .sidebar{border-color:rgba(255,255
 .daily-trigger:hover { background:#172c40 }
 .daily-profile .desk-link { margin:auto }
 @media(max-width:600px) { .daily-trigger span { display:none } }
+
+/* Phase 4. Keep the reading column wide and actions next to the text. */
+.reading-room .review-workspace {
+  grid-template-columns:minmax(235px,31%) minmax(0,1fr);
+  background:#0b1423; box-shadow:none; overflow:clip;
+}
+.reading-room .review-workspace .review-filters {
+  position:static; grid-column:1/-1; grid-template-columns:minmax(150px,1.6fr) repeat(3,minmax(100px,1fr)) auto;
+  align-items:end; gap:12px; padding:14px 18px; max-height:none; overflow:visible; border:0; border-bottom:1px solid var(--border-subtle);
+}
+.reading-room .review-filters label { min-width:0; gap:5px }
+.reading-room .review-filters :is(input,select) { width:100%; min-width:0; grid-column:1/-1; height:42px; font-size:.86rem }
+.reading-room .review-filters .search-field svg { display:none }
+.reading-room .candidate-queue { max-height:72dvh; overflow:auto; padding:14px; scrollbar-width:thin }
+.reading-room .candidate-row { grid-template-columns:minmax(0,1fr); padding:14px; overflow-wrap:anywhere }
+.reading-room .candidate-icon { display:none }
+.reading-room .candidate-copy>span { line-height:1.65; font-size:.89rem }
+.reading-room .candidate-row.selected { box-shadow:inset 3px 0 #6fdbe7; background:#132638 }
+.reading-room .memory-inspector { grid-column:2; padding:clamp(16px,2.2vw,32px); background:#0d1829; overflow-wrap:anywhere; scroll-margin-top:84px }
+.reader-nav { display:flex; align-items:center; justify-content:space-between; gap:8px; margin-bottom:16px; color:#a4b8d2; font-size:.84rem }
+.reader-nav button,.graph-links button { border:1px solid var(--border-subtle); color:#bcdef4; background:#122337; min-height:40px; padding:8px 14px; border-radius:12px }
+.reader-nav button:hover:not(:disabled),.graph-links button:hover { color:#77e9ff; border-color:#46879a }
+.reading-room button:disabled { opacity:.48; cursor:not-allowed }
+.reading-room .inspector-heading h3 { font-size:clamp(1.2rem,1.6vw,1.55rem); line-height:1.4; margin:4px 0 }
+.reader-byline { font-size:.89rem; color:#a9bdd7; margin:4px 0 18px }
+.reading-room .memory-content-panel { border:0; background:#101f33; padding:clamp(14px,2vw,26px) }
+.reading-room .memory-content-panel p { font-size:1.06rem; line-height:1.95; max-width:67ch; min-height:72px; overflow-wrap:anywhere }
+.reader-trace { margin:16px 0; color:#a9c2db; font-size:.86rem; border-bottom:1px solid var(--border-subtle); padding-bottom:8px }
+.reader-trace summary { padding:12px 0; color:#82deeb; cursor:pointer }
+.reader-trace code { overflow-wrap:anywhere; white-space:normal }
+.reader-trace .inspector-meta { grid-template-columns:repeat(auto-fit,minmax(148px,1fr)) }
+.reader-trace .inspector-meta dd { white-space:normal; overflow-wrap:anywhere }
+.trace-log>div { display:flex; flex-wrap:wrap; gap:6px 16px; padding:12px 0; border-top:1px solid var(--border-subtle) }
+.trace-log code { width:100% }
+.reading-room .inspector-actions { flex-wrap:wrap }
+.reading-room .inspector-actions>p { color:#b6c5dd; font-size:.81rem }
+.graph-toolbar { flex-wrap:wrap }
+.graph-toolbar :is(label,select) { min-width:0; max-width:100% }
+.graph-toolbar label { flex:1 1 200px }
+.graph-inspector { overflow-wrap:anywhere }
+.graph-links { display:grid; gap:6px }
+.graph-links button { text-align:left; display:flex; justify-content:space-between; gap:8px; flex-wrap:wrap }
+.graph-links small { color:#9bc3d5 }
+@media(max-width:1150px) {
+  .reading-room .review-workspace .review-filters { grid-template-columns:repeat(3,minmax(0,1fr)) }
+  .reading-room .review-filters .search-field { grid-column:1/3 }
+  .reading-room .review-filters .desk-link { grid-area:1/3; justify-self:end }
+}
+@media(max-width:760px) {
+  .reading-room .review-workspace { grid-template-columns:minmax(0,1fr) }
+  .reading-room .review-workspace .review-filters { padding:12px; gap:8px }
+  .reading-room .review-filters select { font-size:.8rem; padding-inline:4px }
+  .reading-room .memory-inspector { grid-column:1 }
+  .reading-room .candidate-queue { max-height:225px }
+  .reading-room .inspector-actions>div { display:flex; width:100%; gap:6px }
+  .reading-room .inspector-actions button { flex:1 1 auto; width:auto; padding:0 8px }
+}
+
+.reading-room .reader-original pre { white-space:pre-wrap; overflow-wrap:anywhere }
+.reading-room .memory-inspector:focus { outline:none }
+.reading-room .memory-inspector:focus-visible { outline:2px solid var(--color-cyan); outline-offset:-2px }
+.reading-room .memory-content-panel p { min-height:0 }
+.reading-room .inspector-heading { padding-bottom:0; border:0 }
+.reading-room .reader-nav:has(button:disabled + span + button:disabled) { display:none }
+.reading-room .candidate-copy small,.reading-room .inspector-heading .eyebrow { font:500 .8rem/1.5 var(--font-body); letter-spacing:normal; text-transform:none }
+@media(max-width:760px) {
+  .reading-room .review-heading>div:first-child { display:none }
+  .reading-room .review-workspace:has(.memory-content-panel) .memory-inspector { grid-row:2 }
+  .reading-room .review-workspace:has(.memory-content-panel) .candidate-queue { grid-row:3; border-top:1px solid var(--border-subtle) }
+  .reading-room .review-heading .review-stats article { padding:6px 10px; border:0; background:transparent }
+}
