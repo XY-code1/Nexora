@@ -1,6 +1,6 @@
 import { lazy, Suspense, useEffect, useMemo, useRef, useState } from 'react'
 import type { FormEvent } from 'react'
-import { TrayArrowDown, BookOpen, CalendarDots, Database, GearSix, HardDrives, House, List, LockKey, Network, PlugsConnected, ShieldCheck, Sparkle, Stack, UserCircle, Warning, X } from '@phosphor-icons/react'
+import { TrayArrowDown, BookOpen, CalendarDots, GearSix, HardDrives, House, List, LockKey, Network, PlugsConnected, ShieldCheck, Sparkle, Stack, UserCircle, Warning, X } from '@phosphor-icons/react'
 import { ApiClient, ApiError, type Human3Trend, type Memory, type MemoryStats, type MonthlyOverview, type MonthlyReflection, type MonthlyTrend, type ProfileOverview, type ReflectionDimension, type ReflectionEvent, type ReflectionGoal, type SecurityCenter } from './api'
 import MemoryReviewPage from './MemoryReviewPage'
 import MemoryTimelinePage from './MemoryTimelinePage'
@@ -9,6 +9,7 @@ import { clearReflectionDraft } from './reflectionDraft'
 import SecurityCenterPage from './SecurityCenterPage'
 import MonthlyTrendPage from './MonthlyTrendPage'
 import GrowthDashboard from './GrowthDashboard'
+import DailyCapture from './components/DailyCapture'
 import OverviewPage from './OverviewPage'
 import BackupRecoveryPage from './BackupRecoveryPage'
 import GitHubBackupPage from './GitHubBackupPage'
@@ -135,6 +136,9 @@ function App() {
   const [wizardVaultId, setWizardVaultId] = useState('')
   const [navigationAnnouncement, setNavigationAnnouncement] = useState('')
   const [externalChange, setExternalChange] = useState(false)
+  const [capture, setCapture] = useState<'note' | 'profile' | null>(null)
+  const candidateRequest = useRef(0)
+  const captureGuard = useRef<(() => boolean) | null>(null)
   const [vaultEpoch, setVaultEpoch] = useState(0)
   const [language, changeLanguage] = useLanguage()
   const t = useT()
@@ -168,9 +172,26 @@ function App() {
   const client = useMemo(() => token ? new ApiClient(token) : null, [token])
   const selected = memories.find((memory) => memory.id === selectedId) ?? null
 
-  function applyMemories(result: Memory[]) {
+  const reviewDirty = useRef(false)
+  useEffect(() => {
+    function warn(event: BeforeUnloadEvent) {
+      if (!reviewDirty.current) return
+      event.preventDefault()
+      event.returnValue = true
+    }
+    window.addEventListener('beforeunload', warn)
+    return () => window.removeEventListener('beforeunload', warn)
+  }, [])
+  useEffect(() => {
+    reviewDirty.current = view === 'review' && !!selected && (draft !== selected.content || !!rejectionReason.trim())
+  }, [view, selected, draft, rejectionReason])
+
+  function applyMemories(result: Memory[], preferred?: string) {
     setMemories(result)
-    const nextId = result.some((item) => item.id === selectedId) ? selectedId : result[0]?.id ?? null
+    const target = preferred ?? selectedId
+    const missing = preferred !== undefined && !result.some(item => item.id === preferred)
+    const nextId = missing ? null : result.some(item => item.id === target) ? target : result[0]?.id ?? null
+    if (missing) setNotice({ kind: 'error', text: t('daily.missing') })
     setSelectedId(nextId)
     setDraft(result.find((item) => item.id === nextId)?.content ?? '')
     setRejectionReason('')
@@ -285,6 +306,10 @@ function App() {
 
   useEffect(() => {
     function onRouteChange() {
+      if (captureGuard.current && !captureGuard.current()) {
+        window.history.replaceState(null, '', VIEW_ROUTES[viewRef.current])
+        return
+      }
       const next = viewFromHash(window.location.hash)
       if (!next) {
         window.history.replaceState(null, '', `${window.location.pathname}${window.location.search}${VIEW_ROUTES.overview}`)
@@ -331,13 +356,16 @@ function App() {
 
   useEffect(() => {
     if (!navigationOpen) return
+    const mobile = window.matchMedia?.('(max-width: 840px)')
+    const closeOnDesktop = () => { if (!mobile?.matches) setNavigationOpen(false) }
+    mobile?.addEventListener('change', closeOnDesktop)
     const frame = window.requestAnimationFrame(() => {
       const sidebar = sidebarRef.current
       if (!sidebar) return
       // 只在焦点仍停在菜单按钮或抽屉外时才接管；如果用户已经把焦点移进抽屉，就不要抢。
       const active = document.activeElement
       if (active && active !== menuButtonRef.current && sidebar.contains(active)) return
-      sidebar.querySelector<HTMLButtonElement>('nav button[aria-current="page"]')?.focus()
+      sidebar.querySelector<HTMLButtonElement>('button[aria-current="page"]')?.focus()
     })
     function onKeyDown(event: KeyboardEvent) {
       if (event.key === 'Escape') {
@@ -355,30 +383,44 @@ function App() {
       else if (!event.shiftKey && document.activeElement === last) { event.preventDefault(); first.focus() }
     }
     document.addEventListener('keydown', onKeyDown)
-    return () => { window.cancelAnimationFrame(frame); document.removeEventListener('keydown', onKeyDown) }
+    return () => {
+      mobile?.removeEventListener('change', closeOnDesktop)
+      window.cancelAnimationFrame(frame)
+      document.removeEventListener('keydown', onKeyDown)
+    }
   }, [navigationOpen])
 
-  async function loadCandidates() {
+  async function loadCandidates(preferred?: string) {
     if (!client) return
+    const request = ++candidateRequest.current
     const epoch = sessionEpoch.current
     const signal = sessionAbort.current?.signal
     setLoading(true)
     try {
       const [result, stats] = await Promise.all([client.listCandidates(signal), client.memoryStats(signal)])
-      if (epoch !== sessionEpoch.current || signal?.aborted) return false
-      applyMemories(result)
+      if (request !== candidateRequest.current || epoch !== sessionEpoch.current || signal?.aborted) return false
+      applyMemories(result, preferred)
       setMemoryStats(stats)
     } catch (error) {
-      if (epoch !== sessionEpoch.current || signal?.aborted) return false
+      if (request !== candidateRequest.current || epoch !== sessionEpoch.current || signal?.aborted) return false
       if (error instanceof ApiError && error.status === 401) {
         disconnect(t('app.sessionExpired'))
       } else {
         setNotice({ kind: 'error', text: messageFor(error) })
       }
-    } finally { if (epoch === sessionEpoch.current) setLoading(false) }
+    } finally { if (request === candidateRequest.current && epoch === sessionEpoch.current) setLoading(false) }
+  }
+
+  function mayDiscardReview() {
+    return !reviewDirty.current || window.confirm(t('explore.discard'))
+  }
+
+  function refreshQueue() {
+    if (!saving && mayDiscardReview()) void loadCandidates()
   }
 
   async function refreshAfterExternal() {
+    if (saving || !mayDiscardReview()) return
     setExternalChange(false)
     await loadCandidates()
     if (view !== 'review' && view !== 'overview' && view !== 'backup') await openView(view, false)
@@ -386,12 +428,16 @@ function App() {
   }
 
   function disconnect(message = '') {
+    setCapture(null)
     sessionEpoch.current += 1
     mountedRef.current = false
     viewRequest.current += 1
     visualAbort.current?.abort()
     sessionAbort.current?.abort()
     setToken('')
+    setLoading(false)
+    setSaving(false)
+    setRejectionReason('')
     setMemories([])
     setMemoryStats({ candidateMemories: 0, pendingReview: 0, confirmedMemories: 0 })
     setSelectedId(null)
@@ -407,8 +453,16 @@ function App() {
     setGateError(message)
   }
 
-  async function openView(next: View, updateRoute = true, compete = true) {
+  async function openView(next: View, updateRoute = true, compete = true, preferred?: string) {
     if (!client) return
+    if (compete && reviewDirty.current) {
+      if (next === 'review') return
+      if (!window.confirm(t('explore.discard'))) {
+        if (!updateRoute) window.history.replaceState(null, '', VIEW_ROUTES.review)
+        return
+      }
+      reviewDirty.current = false
+    }
     // 月度复盘有未保存内容时，应用内导航前提醒；草稿仍留在本机以便恢复。
     if (compete && view === 'reflection' && next === 'reflection' && reflectionDirty) return
     if (compete && view === 'reflection' && next !== 'reflection' && reflectionDirty) {
@@ -420,6 +474,7 @@ function App() {
     if (updateRoute && window.location.hash !== VIEW_ROUTES[next]) {
       window.history.pushState(null, '', `${window.location.pathname}${window.location.search}${VIEW_ROUTES[next]}`)
     }
+    setCapture(null)
     setView(next)
     if (compete) userNavigatedRef.current = true
     setNotice(null)
@@ -430,7 +485,15 @@ function App() {
       viewRequest.current += 1
     }
     setVisualLoading(null)
-    if (next === 'review') { void loadCandidates(); return }
+    if (next === 'review') {
+      if (preferred) {
+        setSelectedId(null)
+        setDraft('')
+        setRejectionReason('')
+      }
+      void loadCandidates(preferred)
+      return
+    }
     if (next === 'graph' || next === 'timeline' || next === 'growth' || next === 'backup' || next === 'overview' || next === 'connections' || next === 'providers' || next === 'import' || next === 'github' || next === 'data' || next === 'settings') return
     const controller = new AbortController()
     visualAbort.current = controller
@@ -539,8 +602,8 @@ function App() {
     } catch (error) { if (epoch === sessionEpoch.current && !signal?.aborted) handleMutationError(error); return false } finally { if (epoch === sessionEpoch.current) setSaving(false) }
   }
 
-  async function act(action: 'confirm' | 'reject') {
-    if (!client || !selected) return false
+  async function act(action: 'confirm' | 'reject', nextId?: string) {
+    if (!client || !selected || saving || loading || draft !== selected.content) return false
     const label = action === 'confirm' ? t('app.confirmMemory') : t('app.rejectMemory')
     if (!window.confirm(label)) return false
     const epoch = sessionEpoch.current
@@ -550,7 +613,11 @@ function App() {
       await client.action(selected.id, action, selected.revision, rejectionReason.trim(), signal)
       if (epoch !== sessionEpoch.current || signal?.aborted) return false
       setNotice({ kind: 'success', text: t(action === 'confirm' ? 'app.memoryConfirmed' : 'app.memoryRejected') })
-      await loadCandidates()
+      setMemories(items => items.filter(item => item.id !== selected.id))
+      setSelectedId(null)
+      setDraft('')
+      setRejectionReason('')
+      await loadCandidates(nextId)
       return true
     } catch (error) { if (epoch === sessionEpoch.current && !signal?.aborted) handleMutationError(error); return false } finally { if (epoch === sessionEpoch.current) setSaving(false) }
   }
@@ -566,7 +633,7 @@ function App() {
   }
 
   async function shutdown() {
-    if (!client || !window.confirm(t('app.confirmShutdown'))) return
+    if (!client || !mayDiscardReview() || !window.confirm(t('app.confirmShutdown'))) return
     const epoch = sessionEpoch.current
     const signal = sessionAbort.current?.signal
     setSaving(true)
@@ -640,7 +707,7 @@ function App() {
     <button ref={menuButtonRef} className="mobile-menu" aria-label={t('a11y.openNavigation')} aria-controls="primary-navigation" aria-expanded={navigationOpen} onClick={() => setNavigationOpen(true)}><List size={22} /></button>
     {navigationOpen && <button className="navigation-scrim" aria-label={t('a11y.closeNavigation')} onClick={closeNavigation} />}
     <aside ref={sidebarRef} id="primary-navigation" aria-label={t('a11y.primaryNavigation')} className={`sidebar ${navigationOpen ? 'open' : ''}`}>
-      <div className="brand"><span className="brand-mark"><img src="/brand/nexora-symbol.svg" alt="" aria-hidden="true" /></span><div><strong>NEXORA <em>知序</em></strong><small>PERSONAL INTELLIGENCE</small></div><button className="drawer-close" aria-label={t('a11y.closeNavigation')} onClick={closeNavigation}><X /></button></div>
+      <div className="brand"><span className="brand-mark"><img src="/brand/nexora-symbol.svg" alt="" aria-hidden="true" /></span><div><strong>NEXORA <em>知序</em></strong></div><button className="drawer-close" aria-label={t('a11y.closeNavigation')} onClick={closeNavigation}><X /></button></div>
       <nav aria-label={t('a11y.workspaceNavigation')}>
         {navigationGroups.map((group) => <div className="nav-group" key={group.title}>
           <p className="nav-group-title">{group.title}</p>
@@ -656,20 +723,48 @@ function App() {
 
     <section ref={stageRef} id="main-content" className={`app-stage ${view === 'overview' ? 'with-status' : ''}`} tabIndex={-1} aria-label={t('a11y.main')}>
       <div className="sr-only" aria-live="polite" aria-atomic="true">{navigationAnnouncement}</div>
-      <header className="topbar"><div><p className="eyebrow">{t('shell.workspace')}</p><h1 ref={titleRef} tabIndex={-1}>{titles[view]}</h1></div><div className="topbar-actions"><button className="icon-button concept-button" aria-label={t('concepts.open')} title={t('concepts.open')} onClick={() => setConceptOpen(true)}><BookOpen size={19} /></button><button className="text-button" onClick={() => setHighContrast((current) => !current)} aria-pressed={highContrast}>{highContrast ? t('app.contrastStandard') : t('app.contrastHigh')}</button><label className="language-switch"><span className="sr-only">{t('topbar.language')}</span><select aria-label={t('topbar.language')} value={language} onChange={(event) => changeLanguage(event.target.value as Language)}>{LANGUAGES.map((item) => <option key={item.value} value={item.value}>{item.label}</option>)}</select></label><button className="icon-button" aria-label={t('topbar.refreshCandidates')} title={t('topbar.refreshCandidates')} onClick={() => void loadCandidates()} disabled={loading}><Database size={19} /></button><details className="session-tools" onBlur={(event) => {
-        if (!event.currentTarget.contains(event.relatedTarget)) event.currentTarget.open = false
-      }} onKeyDown={(event) => {
-        if (event.key === 'Escape') {
-          event.currentTarget.open = false
-          event.currentTarget.querySelector('summary')?.focus()
-        }
-      }}>
-        <summary aria-label={t('desk.session')} title={t('desk.session')}>•••</summary>
-        <div><button className="text-button" onClick={() => disconnect()}>{t('topbar.disconnect')}</button><button className="text-button danger-link" onClick={() => void shutdown()} disabled={saving}>{t('topbar.shutdown')}</button></div>
-      </details></div></header>
+      <header className="topbar">
+        <h1 ref={titleRef} tabIndex={-1}>{titles[view]}</h1>
+        <div className="topbar-actions">
+          {(view === 'graph' || view === 'timeline' || view === 'profile') &&
+            <button className="daily-trigger" onClick={() => setCapture('note')} aria-label={t('desk.write')}>＋ <span>{t('desk.write')}</span></button>}
+          <label className="language-switch">
+            <span className="sr-only">{t('topbar.language')}</span>
+            <select aria-label={t('topbar.language')} value={language} onChange={(event) => changeLanguage(event.target.value as Language)}>
+              {LANGUAGES.map(item => <option key={item.value} value={item.value}>{item.label}</option>)}
+            </select>
+          </label>
+          <details className="session-tools" onBlur={(event) => {
+            if (!event.currentTarget.contains(event.relatedTarget)) event.currentTarget.open = false
+          }} onKeyDown={(event) => {
+            if (event.key === 'Escape') {
+              event.currentTarget.open = false
+              event.currentTarget.querySelector('summary')?.focus()
+            }
+          }}>
+            <summary aria-label={t('desk.session')} title={t('desk.session')}>•••</summary>
+            <div>
+              <button className="text-button" onClick={() => setHighContrast(current => !current)} aria-pressed={highContrast}>
+                {highContrast ? t('app.contrastStandard') : t('app.contrastHigh')}
+              </button>
+              <button className="text-button" disabled={loading} onClick={event => {
+                const tools = event.currentTarget.closest('details')
+                if (tools) {
+                  tools.open = false
+                  tools.querySelector('summary')?.focus()
+                }
+                refreshQueue()
+              }}>{t('topbar.refreshCandidates')}</button>
+              <hr />
+              <button className="text-button" disabled={saving} onClick={() => { if (mayDiscardReview()) disconnect() }}>{t('topbar.disconnect')}</button>
+              <button className="text-button danger-link" onClick={() => void shutdown()} disabled={saving}>{t('topbar.shutdown')}</button>
+            </div>
+          </details>
+        </div>
+      </header>
       <div className="content-shell">
         {externalChange && <div className="external-banner" role="status"><Warning size={20} /><span>{t('external.banner')}</span><button className="text-button" onClick={() => void refreshAfterExternal()}>{t('external.refresh')}</button><button className="text-button" onClick={() => setExternalChange(false)}>{t('external.dismiss')}</button></div>}
-        {notice && <div className={`notice ${notice.kind}`} role="status"><span>{notice.text}</span>{notice.kind === 'error' && <button onClick={() => void loadCandidates()}>{t('common.refresh')}</button>}</div>}
+        {notice && <div className={`notice ${notice.kind}`} role="status"><span>{notice.text}</span>{notice.kind === 'error' && <button onClick={refreshQueue}>{t('common.refresh')}</button>}</div>}
 
         {(view === 'graph' || view === 'review' || view === 'timeline') && <>
           <HubTabs label={t('title.memory')} description={t('hub.memory.desc')} tabs={[
@@ -677,9 +772,9 @@ function App() {
             { label: t('nav.timeline'), view: 'timeline', active: view === 'timeline' },
             { label: t('nav.review'), view: 'review', active: view === 'review' },
           ]} onSelect={(next) => void openView(next)} />
-          {view === 'graph' && <Suspense fallback={<LoadingState label={t('memory.graph.chunkLoading')} />}><MemoryGraphPage client={client!} onImport={() => void openView('import')} onReview={(id) => { const memory = memories.find((item) => item.id === id); if (memory) { setSelectedId(memory.id); setDraft(memory.content); setRejectionReason('') } void openView('review') }} /></Suspense>}
-          {view === 'review' && <MemoryReviewPage memories={memories} stats={memoryStats} selected={selected} draft={draft} rejectionReason={rejectionReason} loading={loading} saving={saving} onSelect={(memory) => { setSelectedId(memory.id); setDraft(memory.content); setRejectionReason('') }} onDraft={setDraft} onRejectionReason={setRejectionReason} onSave={save} onAct={act} onOnboarding={() => void openView('profile')} />}
-          {view === 'timeline' && <MemoryTimelinePage client={client!} onReview={(id) => { const memory = memories.find((item) => item.id === id); if (memory) { setSelectedId(memory.id); setDraft(memory.content); setRejectionReason('') } void openView('review') }} />}
+          {view === 'graph' && <Suspense fallback={<LoadingState label={t('memory.graph.chunkLoading')} />}><MemoryGraphPage key={vaultEpoch} client={client!} onImport={() => void openView('import')} onReview={id => void openView('review', true, true, id)} /></Suspense>}
+          {view === 'review' && <MemoryReviewPage client={client!} memories={memories} stats={memoryStats} selected={selected} draft={draft} rejectionReason={rejectionReason} loading={loading} saving={saving} onSelect={(memory) => { setSelectedId(memory.id); setDraft(memory.content); setRejectionReason('') }} onDraft={setDraft} onRejectionReason={setRejectionReason} onSave={save} onAct={act} onOnboarding={() => void openView('profile')} />}
+          {view === 'timeline' && <MemoryTimelinePage key={vaultEpoch} client={client!} onReview={id => void openView('review', true, true, id)} />}
         </>}
         {(view === 'reflection' || view === 'monthly') && <>
           <HubTabs label={t('title.reflection')} description={t('hub.reflection.desc')} tabs={[
@@ -714,30 +809,29 @@ function App() {
           {view === 'connections' && client && <AIConnectionsPage client={client} />}
           {view === 'providers' && client && <ProviderAuthPage client={client} />}
         </>}
-        {view === 'profile' && <ProfilePage pending={memoryStats.pendingReview} onImport={() => void openView('import')} value={profileView} loading={visualLoading === 'profile'} onGraph={() => void openView('graph')} onReview={() => void openView('review')} onTimeline={() => void openView('timeline')} />}
+        {view === 'profile' && <ProfilePage onGuide={() => setCapture('profile')} pending={memoryStats.pendingReview} onImport={() => void openView('import')} value={profileView} loading={visualLoading === 'profile'} onGraph={() => void openView('graph')} onReview={() => void openView('review')} onTimeline={() => void openView('timeline')} />}
         {view === 'privacy' && <SecurityCenterPage value={securityView} loading={visualLoading === 'privacy'} saving={saving} credential={clientCredential} onAuthorize={authorizeSecurityClient} onScopes={updateSecurityScopes} onRevoke={revokeSecurityClient} onQuery={querySecurityEvents} onClearCredential={() => setClientCredential('')} />}
-        {view === 'overview' && client && <OverviewPage client={client} onImported={() => void loadCandidates()} onNavigate={(next) => void openView(next)} onConcepts={() => setConceptOpen(true)} refreshKey={vaultEpoch} />}
+        {view === 'overview' && client && <OverviewPage client={client} onCapture={() => setCapture('note')} onNavigate={(next) => void openView(next)} refreshKey={vaultEpoch} />}
         {view === 'settings' && client && <SettingsPage client={client} language={language} onLanguage={changeLanguage} highContrast={highContrast} onHighContrast={setHighContrast} onOpenConcepts={() => setConceptOpen(true)} onNavigate={(next) => void openView(next)} />}
       </div>
     </section>
 
-    {view === 'overview' && <aside className="status-panel" aria-label={t('app.spaceStatus')}>
-      <div className="status-panel-head"><p className="eyebrow">PERSONAL SPACE</p><h2>{t('app.spaceStatus')}</h2></div>
-      <dl className="status-list">
-        <div><dt>{t('topbar.localService')}</dt><dd className="ok">{t('app.spaceConnected')}</dd></div>
-        <div><dt>{t('app.pending')}</dt><dd>{memoryStats.pendingReview}</dd></div>
-        <div><dt>{t('app.confirmedMemories')}</dt><dd>{memoryStats.confirmedMemories}</dd></div>
-        <div><dt>{t('app.candidateMemories')}</dt><dd>{memoryStats.candidateMemories}</dd></div>
-      </dl>
-      <button className="text-button" onClick={() => void loadCandidates()}>{t('app.refreshStatus')}</button>
-    </aside>}
+    {capture && client && <DailyCapture client={client} mode={capture} guard={captureGuard}
+      onClose={changed => {
+        setCapture(null)
+        if (changed) {
+          void loadCandidates()
+          setVaultEpoch(n => n + 1)
+        }
+      }}
+      onReview={id => void openView('review', true, true, id)} />}
     <ConceptGuide open={conceptOpen} onClose={() => setConceptOpen(false)} />
   </main>
 }
 
 function Loading() { const t = useT(); return <LoadingState label={t('app.readingProfile')} /> }
 
-function ProfilePage({ pending, onImport, value, loading, onGraph, onReview, onTimeline }: { pending: number; onImport: () => void; value: ProfileOverview | null; loading: boolean; onGraph: () => void; onReview: () => void; onTimeline: () => void }) {
+function ProfilePage({ onGuide, pending, onImport, value, loading, onGraph, onReview, onTimeline }: { onGuide: () => void; pending: number; onImport: () => void; value: ProfileOverview | null; loading: boolean; onGraph: () => void; onReview: () => void; onTimeline: () => void }) {
   const t = useT()
   if (loading || !value) return <Loading />
   if (!value.protected && !value.sections.some(section => section.items.length)) {
@@ -749,6 +843,7 @@ function ProfilePage({ pending, onImport, value, loading, onGraph, onReview, onT
       <button className="primary-action" onClick={pending ? onReview : onImport}>
         {pending ? t('app.goReview') : t('desk.import')}
       </button>
+      <button className="desk-link" onClick={onGuide}>{t('daily.guide')}</button>
       <button className="desk-link" onClick={onTimeline}>{t('app.viewLifecycle')}</button>
     </section>
   }
@@ -764,6 +859,7 @@ function ProfilePage({ pending, onImport, value, loading, onGraph, onReview, onT
         <button className="primary-action" onClick={pending ? onReview : onImport}>
           {pending ? t('app.goReview') : t('nav.import')}
         </button>
+        <button className="desk-link" onClick={onGuide}>{t('daily.guide')}</button>
         <button className="desk-link" onClick={onGraph}><Network size={20} />{t('nav.graph')}</button>
       </aside>
     </div>}

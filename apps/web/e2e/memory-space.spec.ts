@@ -51,3 +51,39 @@ test('empty graph search can be reset without losing the session', async ({ page
   await expect(page.getByPlaceholder('搜索记忆或主题')).toHaveValue('')
   await expect(page.getByText('没有匹配的记忆')).toHaveCount(0)
 })
+
+test('topic focus follows only explicitly supplied tag edges', async ({ page }) => {
+  // Controlled graph fixture: an unrelated label containing the same word has no edge.
+  await page.route('**/api/v1/visualization/memory-graph*', route => route.fulfill({ json: { data: {
+    nodes: [
+      { id: 'a', kind: 'memory', label: 'Notebook', status: 'confirmed', tags: ['Garden'] },
+      { id: 'b', kind: 'memory', label: 'Garden without a tag', status: 'candidate' },
+      { id: 't', kind: 'topic', label: 'Garden', memberCount: 1 },
+    ],
+    edges: [{ id: 'e', source: 'a', target: 't', kind: 'explicit-tag', evidence: { field: 'tags', value: 'Garden' } }],
+    total: 2, truncated: false, relationshipBasis: 'explicit-tags-only',
+  } } }))
+  await openMemory(page)
+  const list = page.locator('.graph-accessible-list')
+  await list.locator('summary').click()
+  await list.getByRole('button', { name: /^Garden / }).last().click()
+  await expect(list.getByText('Garden without a tag')).toHaveCount(0)
+  await page.locator('.graph-links button').click()
+  await expect(page.locator('.graph-inspector h2')).toHaveText('Notebook')
+  await page.getByRole('button', { name: /退出主题聚焦/ }).click()
+  await expect(list.getByRole('button', { name: /Garden without a tag/ })).toBeVisible()
+})
+test('a stale graph link never selects another pending candidate', async ({ page }) => {
+  await page.route('**/api/v1/visualization/memory-graph*', route => route.fulfill({ json: { data: {
+    nodes: [{ id: 'stale-record', kind: 'memory', label: 'Expired', status: 'candidate', reviewable: true }],
+    edges: [], total: 1, truncated: false, relationshipBasis: 'explicit-tags-only',
+  } } }))
+  await openMemory(page)
+  const list = page.locator('.graph-accessible-list')
+  await list.locator('summary').click()
+  await list.getByRole('button', { name: /Expired/ }).click()
+  await page.getByRole('button', { name: '审核候选', exact: true }).click()
+  await expect(page.getByText('这条候选已不在待审核队列，请重新选择。')).toBeVisible()
+  await expect(page.locator('.candidate-row')).not.toHaveCount(0)
+  await expect(page.locator('.inspector-actions')).toHaveCount(0)
+})

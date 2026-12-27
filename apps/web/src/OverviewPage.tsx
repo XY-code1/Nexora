@@ -1,16 +1,14 @@
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useState } from 'react'
 import { ArrowRight, ArrowUpRight, FolderOpen } from '@phosphor-icons/react'
 import type { ApiClient, OverviewSnapshot, TimelineItem, VaultBackup, VaultStatus } from './api'
 import { EmptyState, ErrorState, LoadingState } from './components/StateBlocks'
 import { formatDate, getLanguage, useT } from './i18n'
 import IntelligenceCore from './components/IntelligenceCore'
-import ImportFlow from './components/ImportFlow'
 
 type Props = {
   client: ApiClient
   onNavigate: (view: 'graph' | 'timeline' | 'import' | 'review' | 'profile' | 'privacy' | 'reflection' | 'growth' | 'connections' | 'backup') => void
-  onConcepts: () => void
-  onImported?: () => void
+  onCapture: () => void
   refreshKey?: number
 }
 
@@ -25,7 +23,7 @@ function accessLabel(access: string) {
   return { allowed: 'allowed', 'summary-only': 'summaryOnly', 'local-only': 'localOnly', denied: 'denied' }[access] ?? ''
 }
 
-export default function OverviewPage({ client, onNavigate, onConcepts, onImported, refreshKey = 0 }: Props) {
+export default function OverviewPage({ client, onNavigate, onCapture, refreshKey = 0 }: Props) {
   const t = useT()
   const [value, setValue] = useState<Snapshot | null>(null)
   const [loading, setLoading] = useState(true)
@@ -55,28 +53,8 @@ export default function OverviewPage({ client, onNavigate, onConcepts, onImporte
 
   const displayTime = (raw: string) => formatDate(getLanguage(), raw) || t('overview.timeUnknown')
 
-  const [capture, setCapture] = useState(false)
-  const [busy, setBusy] = useState(false)
-  const dirty = useRef(false)
-  const saved = useRef(false)
-  const dialog = useRef<HTMLDialogElement>(null)
-  useEffect(() => {
-    if (capture) {
-      dialog.current?.showModal()
-      dialog.current?.querySelector('textarea')?.focus()
-    }
-  }, [capture])
-  function closeCapture() {
-    if (busy || (dirty.current && !window.confirm(t('desk.discard')))) return
-    dialog.current?.close()
-    setCapture(false)
-    dirty.current = false
-    if (saved.current) reload()
-    saved.current = false
-  }
-
-  if (loading && !capture) return <LoadingState label={t('overview.loading')} />
-  if (error && !capture) return <><ErrorState title={t('overview.loadError')} description={error} /><button className="primary-action" onClick={reload}>{t('desk.retry')}</button></>
+  if (loading) return <LoadingState label={t('overview.loading')} />
+  if (error) return <><ErrorState title={t('overview.loadError')} description={error} /><button className="primary-action" onClick={reload}>{t('desk.retry')}</button></>
   if (!value) return <EmptyState title={t('overview.title')} description={t('overview.reading')} />
 
   const { overview, timeline, vault, backups } = value
@@ -106,23 +84,12 @@ export default function OverviewPage({ client, onNavigate, onConcepts, onImporte
         <h2>{next.title}</h2>
         <p>{next.detail}</p>
         <div className="desk-actions"><button className="primary-action" onClick={() => onNavigate(next.view)}>{next.action}<ArrowRight size={18} /></button>
-          <button className="note-trigger" onClick={() => setCapture(true)}>＋ {t('desk.write')}</button>
+          <button className="note-trigger" onClick={onCapture}>＋ {t('desk.write')}</button>
         </div>
       </div>
-      <button className="desk-orbit" onClick={() => setCapture(true)} title={t('desk.write')} aria-label={t('desk.write')}>
+      <button className="desk-orbit" onClick={onCapture} title={t('desk.write')} aria-label={t('desk.write')}>
         <IntelligenceCore />
       </button>
-      {capture && <dialog ref={dialog} className="note-modal" aria-labelledby="note-title"
-        onCancel={e => { e.preventDefault(); closeCapture() }}>
-        <header><h2 id="note-title">{t('desk.write')}</h2>
-          <button disabled={busy} onClick={closeCapture} aria-label={t('desk.close')}>×</button>
-        </header>
-        <p>{t('desk.noteHint')}</p>
-        {busy && <IntelligenceCore busy />}
-        <ImportFlow context="capture" client={client} onDirty={v => { dirty.current = v }}
-          onBusyChange={setBusy} onImported={() => { saved.current = true; onImported?.() }}
-          onContinue={() => onNavigate('review')} />
-      </dialog>}
     </section>
     <div className="desk-columns">
       <section>
@@ -150,6 +117,5 @@ export default function OverviewPage({ client, onNavigate, onConcepts, onImporte
       </aside>
     </div>
     {(!timeline || !vault || !backups) && <button className="desk-link" onClick={reload}>{t('desk.retry')}</button>}
-    <button className="desk-link" onClick={onConcepts}>{t('overview.openConceptMap')}</button>
   </section>
 }

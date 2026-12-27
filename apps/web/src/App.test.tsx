@@ -96,6 +96,32 @@ describe('review workspace', () => {
     expect(screen.getByRole('button', { name: '连接审核空间' })).toBeInTheDocument()
   })
 
+  it('advances inside the source filter only after a successful human decision', async () => {
+    const middle = { ...memory, id: 'mem-20261102-22222222', subject: '第二条' }
+    const last = { ...memory, id: 'mem-20261102-33333333', subject: '第三条' }
+    const outside = { ...memory, id: 'mem-20261102-44444444', sourceAgent: 'other', subject: '其他来源' }
+    let items = [memory, middle, outside, last]
+    mockApi({
+      '/api/v1/memories': () => items,
+      '/api/v1/memory-stats': stats,
+      [`/api/v1/memories/${middle.id}/confirm`]: () => {
+        items = items.filter(item => item.id !== middle.id)
+        return { id: middle.id, action: 'confirm', status: 'completed' }
+      },
+    })
+    render(<App />)
+    await connect()
+    fireEvent.change(screen.getByLabelText('按来源筛选'), { target: { value: memory.sourceAgent } })
+    fireEvent.click(screen.getByRole('button', { name: /下一条/ }))
+    expect(screen.getByRole('heading', { name: middle.subject })).toBeVisible()
+    vi.mocked(window.confirm).mockReturnValueOnce(false)
+    fireEvent.click(screen.getByRole('button', { name: '确认记忆' }))
+    expect(screen.getByRole('heading', { name: middle.subject })).toBeVisible()
+    fireEvent.click(screen.getByRole('button', { name: '确认记忆' }))
+    expect(await screen.findByRole('heading', { name: last.subject })).toBeVisible()
+    expect(screen.queryByText(outside.subject)).not.toBeInTheDocument()
+  })
+
   it('loads, edits, confirms and removes a candidate', async () => {
     let confirmed = false
     mockApi({
@@ -111,11 +137,11 @@ describe('review workspace', () => {
 
     render(<App />)
     await connect()
-    fireEvent.click(screen.getByRole('button', { name: 'Edit Memory' }))
+    fireEvent.click(screen.getByRole('button', { name: '编辑' }))
     fireEvent.change(screen.getByLabelText('记忆内容'), { target: { value: '更新内容' } })
     fireEvent.click(screen.getByRole('button', { name: '保存修改' }))
     await screen.findByText('修改已保存。')
-    fireEvent.click(screen.getByRole('button', { name: 'Confirm Memory' }))
+    fireEvent.click(screen.getByRole('button', { name: '确认记忆' }))
     await screen.findByText('记忆已确认。')
     await screen.findByText('暂时没有候选记忆')
     expect(window.confirm).toHaveBeenCalled()
@@ -134,12 +160,12 @@ describe('review workspace', () => {
     render(<App />)
     await connect()
     fireEvent.change(screen.getByLabelText('拒绝原因（可选）'), { target: { value: '不是长期信息' } })
-    fireEvent.click(screen.getByRole('button', { name: 'Reject Memory' }))
+    fireEvent.click(screen.getByRole('button', { name: '拒绝' }))
     await screen.findByText('候选记忆已拒绝。')
     // 拒绝原因必须随请求体提交（按端点路由后不再依赖调用顺序）。
     const rejectCall = spy.mock.calls.find(([, init]) => String(init?.method ?? 'GET').toUpperCase() === 'POST')
     expect(JSON.stringify(rejectCall?.[1]?.body)).toContain('不是长期信息')
-    fireEvent.click(screen.getByLabelText('连接与退出'))
+    fireEvent.click(screen.getByLabelText('工作空间选项'))
     fireEvent.click(screen.getByRole('button', { name: '断开连接' }))
     expect(screen.getByRole('button', { name: '连接审核空间' })).toBeInTheDocument()
   })
@@ -153,7 +179,7 @@ describe('review workspace', () => {
 
     render(<App />)
     await connect()
-    fireEvent.click(screen.getByRole('button', { name: 'Confirm Memory' }))
+    fireEvent.click(screen.getByRole('button', { name: '确认记忆' }))
     await waitFor(() => expect(screen.getByText(/刚刚被其他入口修改/)).toBeInTheDocument())
     expect(screen.getByRole('button', { name: '刷新数据' })).toBeInTheDocument()
   })
@@ -173,7 +199,7 @@ describe('review workspace', () => {
     render(<App />)
     await screen.findByText('最近的记忆变化')
     expect(window.location.hash).toBe('#/overview')
-    fireEvent.click(screen.getByLabelText('连接与退出'))
+    fireEvent.click(screen.getByLabelText('工作空间选项'))
     fireEvent.click(screen.getByRole('button', { name: '关闭服务' }))
     await screen.findByRole('heading', { name: '本地服务已关闭' })
     expect(calls).toContain('/api/v1/shutdown')
@@ -298,7 +324,7 @@ describe('review workspace', () => {
     render(<App />)
     await connect()
     fireEvent.click(screen.getByRole('button', { name: '隐私与审计' }))
-    fireEvent.click(screen.getByLabelText('连接与退出'))
+    fireEvent.click(screen.getByLabelText('工作空间选项'))
     fireEvent.click(screen.getByRole('button', { name: '断开连接' }))
     fireEvent.change(screen.getByLabelText('本地启动令牌'), { target: { value: 'new-token' } })
     fireEvent.click(screen.getByRole('button', { name: '连接审核空间' }))

@@ -72,3 +72,10 @@ Nothing is pushed automatically.
 Import is a standalone Knowledge destination (#/import). Overview prioritizes review, then first import for an empty memory space, otherwise graph exploration. Timeline and backup failures are distinct from empty results. Snapshot integrity is not evidence of recent restore testing or GitHub backup. Profile has a single empty-state action. No lifecycle or API changes.
 
 Quick notes reuse Markdown preview and selected candidate import with source quick-note. Drafts stay in component memory. The interactive canvas is decorative; only graph edges with backend evidence are highlighted. Profile links to the graph instead of drawing example relationships.
+
+P2 compact shell: language stays in the header, workspace options group contrast, candidate refresh and session controls. The guide remains in the sidebar and Settings. The mobile drawer restores focus to the current destination including Settings and closes on desktop resize.
+
+Phase 3: Overview, Graph, Timeline and Profile share a transient Quick Note dialog. Profile questions reuse onboarding state and the explicit consent endpoint, without reopening first-run or changing completion markers. Only submitted candidates survive closing. Review requests use the returned candidate ID in memory and ignore superseded list responses. Browser history navigation checks unsaved drafts. Missing targeted candidates require explicit reselection. No new schema, provider or permission changes.
+
+Phase 4 — Review uses a filtered queue, explicit human decisions, Alt+Up/Down navigation and a reading pane with expandable metadata. History is loaded on demand from the latest 100 memory events by exact memory ID. Graph topic focus is restricted to API edges with tag evidence; filters do not create relationships.
+Review refresh and session controls check for unsaved edits. Timeline distinguishes unverified audit status.
