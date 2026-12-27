@@ -9,7 +9,6 @@ import ImportFlow from './components/ImportFlow'
 type Props = {
   client: ApiClient
   onNavigate: (view: 'graph' | 'timeline' | 'import' | 'review' | 'profile' | 'privacy' | 'reflection' | 'growth' | 'connections' | 'backup') => void
-  onConcepts: () => void
   onImported?: () => void
   refreshKey?: number
 }
@@ -25,7 +24,7 @@ function accessLabel(access: string) {
   return { allowed: 'allowed', 'summary-only': 'summaryOnly', 'local-only': 'localOnly', denied: 'denied' }[access] ?? ''
 }
 
-export default function OverviewPage({ client, onNavigate, onConcepts, onImported, refreshKey = 0 }: Props) {
+export default function OverviewPage({ client, onNavigate, onImported, refreshKey = 0 }: Props) {
   const t = useT()
   const [value, setValue] = useState<Snapshot | null>(null)
   const [loading, setLoading] = useState(true)
@@ -150,6 +149,5 @@ export default function OverviewPage({ client, onNavigate, onConcepts, onImporte
       </aside>
     </div>
     {(!timeline || !vault || !backups) && <button className="desk-link" onClick={reload}>{t('desk.retry')}</button>}
-    <button className="desk-link" onClick={onConcepts}>{t('overview.openConceptMap')}</button>
   </section>
 }

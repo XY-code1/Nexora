@@ -1,6 +1,6 @@
 import { lazy, Suspense, useEffect, useMemo, useRef, useState } from 'react'
 import type { FormEvent } from 'react'
-import { TrayArrowDown, BookOpen, CalendarDots, Database, GearSix, HardDrives, House, List, LockKey, Network, PlugsConnected, ShieldCheck, Sparkle, Stack, UserCircle, Warning, X } from '@phosphor-icons/react'
+import { TrayArrowDown, BookOpen, CalendarDots, GearSix, HardDrives, House, List, LockKey, Network, PlugsConnected, ShieldCheck, Sparkle, Stack, UserCircle, Warning, X } from '@phosphor-icons/react'
 import { ApiClient, ApiError, type Human3Trend, type Memory, type MemoryStats, type MonthlyOverview, type MonthlyReflection, type MonthlyTrend, type ProfileOverview, type ReflectionDimension, type ReflectionEvent, type ReflectionGoal, type SecurityCenter } from './api'
 import MemoryReviewPage from './MemoryReviewPage'
 import MemoryTimelinePage from './MemoryTimelinePage'
@@ -331,13 +331,16 @@ function App() {
 
   useEffect(() => {
     if (!navigationOpen) return
+    const mobile = window.matchMedia?.('(max-width: 840px)')
+    const closeOnDesktop = () => { if (!mobile?.matches) setNavigationOpen(false) }
+    mobile?.addEventListener('change', closeOnDesktop)
     const frame = window.requestAnimationFrame(() => {
       const sidebar = sidebarRef.current
       if (!sidebar) return
       // 只在焦点仍停在菜单按钮或抽屉外时才接管；如果用户已经把焦点移进抽屉，就不要抢。
       const active = document.activeElement
       if (active && active !== menuButtonRef.current && sidebar.contains(active)) return
-      sidebar.querySelector<HTMLButtonElement>('nav button[aria-current="page"]')?.focus()
+      sidebar.querySelector<HTMLButtonElement>('button[aria-current="page"]')?.focus()
     })
     function onKeyDown(event: KeyboardEvent) {
       if (event.key === 'Escape') {
@@ -355,7 +358,11 @@ function App() {
       else if (!event.shiftKey && document.activeElement === last) { event.preventDefault(); first.focus() }
     }
     document.addEventListener('keydown', onKeyDown)
-    return () => { window.cancelAnimationFrame(frame); document.removeEventListener('keydown', onKeyDown) }
+    return () => {
+      mobile?.removeEventListener('change', closeOnDesktop)
+      window.cancelAnimationFrame(frame)
+      document.removeEventListener('keydown', onKeyDown)
+    }
   }, [navigationOpen])
 
   async function loadCandidates() {
@@ -640,7 +647,7 @@ function App() {
     <button ref={menuButtonRef} className="mobile-menu" aria-label={t('a11y.openNavigation')} aria-controls="primary-navigation" aria-expanded={navigationOpen} onClick={() => setNavigationOpen(true)}><List size={22} /></button>
     {navigationOpen && <button className="navigation-scrim" aria-label={t('a11y.closeNavigation')} onClick={closeNavigation} />}
     <aside ref={sidebarRef} id="primary-navigation" aria-label={t('a11y.primaryNavigation')} className={`sidebar ${navigationOpen ? 'open' : ''}`}>
-      <div className="brand"><span className="brand-mark"><img src="/brand/nexora-symbol.svg" alt="" aria-hidden="true" /></span><div><strong>NEXORA <em>知序</em></strong><small>PERSONAL INTELLIGENCE</small></div><button className="drawer-close" aria-label={t('a11y.closeNavigation')} onClick={closeNavigation}><X /></button></div>
+      <div className="brand"><span className="brand-mark"><img src="/brand/nexora-symbol.svg" alt="" aria-hidden="true" /></span><div><strong>NEXORA <em>知序</em></strong></div><button className="drawer-close" aria-label={t('a11y.closeNavigation')} onClick={closeNavigation}><X /></button></div>
       <nav aria-label={t('a11y.workspaceNavigation')}>
         {navigationGroups.map((group) => <div className="nav-group" key={group.title}>
           <p className="nav-group-title">{group.title}</p>
@@ -656,17 +663,43 @@ function App() {
 
     <section ref={stageRef} id="main-content" className={`app-stage ${view === 'overview' ? 'with-status' : ''}`} tabIndex={-1} aria-label={t('a11y.main')}>
       <div className="sr-only" aria-live="polite" aria-atomic="true">{navigationAnnouncement}</div>
-      <header className="topbar"><div><p className="eyebrow">{t('shell.workspace')}</p><h1 ref={titleRef} tabIndex={-1}>{titles[view]}</h1></div><div className="topbar-actions"><button className="icon-button concept-button" aria-label={t('concepts.open')} title={t('concepts.open')} onClick={() => setConceptOpen(true)}><BookOpen size={19} /></button><button className="text-button" onClick={() => setHighContrast((current) => !current)} aria-pressed={highContrast}>{highContrast ? t('app.contrastStandard') : t('app.contrastHigh')}</button><label className="language-switch"><span className="sr-only">{t('topbar.language')}</span><select aria-label={t('topbar.language')} value={language} onChange={(event) => changeLanguage(event.target.value as Language)}>{LANGUAGES.map((item) => <option key={item.value} value={item.value}>{item.label}</option>)}</select></label><button className="icon-button" aria-label={t('topbar.refreshCandidates')} title={t('topbar.refreshCandidates')} onClick={() => void loadCandidates()} disabled={loading}><Database size={19} /></button><details className="session-tools" onBlur={(event) => {
-        if (!event.currentTarget.contains(event.relatedTarget)) event.currentTarget.open = false
-      }} onKeyDown={(event) => {
-        if (event.key === 'Escape') {
-          event.currentTarget.open = false
-          event.currentTarget.querySelector('summary')?.focus()
-        }
-      }}>
-        <summary aria-label={t('desk.session')} title={t('desk.session')}>•••</summary>
-        <div><button className="text-button" onClick={() => disconnect()}>{t('topbar.disconnect')}</button><button className="text-button danger-link" onClick={() => void shutdown()} disabled={saving}>{t('topbar.shutdown')}</button></div>
-      </details></div></header>
+      <header className="topbar">
+        <h1 ref={titleRef} tabIndex={-1}>{titles[view]}</h1>
+        <div className="topbar-actions">
+          <label className="language-switch">
+            <span className="sr-only">{t('topbar.language')}</span>
+            <select aria-label={t('topbar.language')} value={language} onChange={(event) => changeLanguage(event.target.value as Language)}>
+              {LANGUAGES.map(item => <option key={item.value} value={item.value}>{item.label}</option>)}
+            </select>
+          </label>
+          <details className="session-tools" onBlur={(event) => {
+            if (!event.currentTarget.contains(event.relatedTarget)) event.currentTarget.open = false
+          }} onKeyDown={(event) => {
+            if (event.key === 'Escape') {
+              event.currentTarget.open = false
+              event.currentTarget.querySelector('summary')?.focus()
+            }
+          }}>
+            <summary aria-label={t('desk.session')} title={t('desk.session')}>•••</summary>
+            <div>
+              <button className="text-button" onClick={() => setHighContrast(current => !current)} aria-pressed={highContrast}>
+                {highContrast ? t('app.contrastStandard') : t('app.contrastHigh')}
+              </button>
+              <button className="text-button" disabled={loading} onClick={event => {
+                const tools = event.currentTarget.closest('details')
+                if (tools) {
+                  tools.open = false
+                  tools.querySelector('summary')?.focus()
+                }
+                void loadCandidates()
+              }}>{t('topbar.refreshCandidates')}</button>
+              <hr />
+              <button className="text-button" onClick={() => disconnect()}>{t('topbar.disconnect')}</button>
+              <button className="text-button danger-link" onClick={() => void shutdown()} disabled={saving}>{t('topbar.shutdown')}</button>
+            </div>
+          </details>
+        </div>
+      </header>
       <div className="content-shell">
         {externalChange && <div className="external-banner" role="status"><Warning size={20} /><span>{t('external.banner')}</span><button className="text-button" onClick={() => void refreshAfterExternal()}>{t('external.refresh')}</button><button className="text-button" onClick={() => setExternalChange(false)}>{t('external.dismiss')}</button></div>}
         {notice && <div className={`notice ${notice.kind}`} role="status"><span>{notice.text}</span>{notice.kind === 'error' && <button onClick={() => void loadCandidates()}>{t('common.refresh')}</button>}</div>}
@@ -716,21 +749,11 @@ function App() {
         </>}
         {view === 'profile' && <ProfilePage pending={memoryStats.pendingReview} onImport={() => void openView('import')} value={profileView} loading={visualLoading === 'profile'} onGraph={() => void openView('graph')} onReview={() => void openView('review')} onTimeline={() => void openView('timeline')} />}
         {view === 'privacy' && <SecurityCenterPage value={securityView} loading={visualLoading === 'privacy'} saving={saving} credential={clientCredential} onAuthorize={authorizeSecurityClient} onScopes={updateSecurityScopes} onRevoke={revokeSecurityClient} onQuery={querySecurityEvents} onClearCredential={() => setClientCredential('')} />}
-        {view === 'overview' && client && <OverviewPage client={client} onImported={() => void loadCandidates()} onNavigate={(next) => void openView(next)} onConcepts={() => setConceptOpen(true)} refreshKey={vaultEpoch} />}
+        {view === 'overview' && client && <OverviewPage client={client} onImported={() => void loadCandidates()} onNavigate={(next) => void openView(next)} refreshKey={vaultEpoch} />}
         {view === 'settings' && client && <SettingsPage client={client} language={language} onLanguage={changeLanguage} highContrast={highContrast} onHighContrast={setHighContrast} onOpenConcepts={() => setConceptOpen(true)} onNavigate={(next) => void openView(next)} />}
       </div>
     </section>
 
-    {view === 'overview' && <aside className="status-panel" aria-label={t('app.spaceStatus')}>
-      <div className="status-panel-head"><p className="eyebrow">PERSONAL SPACE</p><h2>{t('app.spaceStatus')}</h2></div>
-      <dl className="status-list">
-        <div><dt>{t('topbar.localService')}</dt><dd className="ok">{t('app.spaceConnected')}</dd></div>
-        <div><dt>{t('app.pending')}</dt><dd>{memoryStats.pendingReview}</dd></div>
-        <div><dt>{t('app.confirmedMemories')}</dt><dd>{memoryStats.confirmedMemories}</dd></div>
-        <div><dt>{t('app.candidateMemories')}</dt><dd>{memoryStats.candidateMemories}</dd></div>
-      </dl>
-      <button className="text-button" onClick={() => void loadCandidates()}>{t('app.refreshStatus')}</button>
-    </aside>}
     <ConceptGuide open={conceptOpen} onClose={() => setConceptOpen(false)} />
   </main>
 }

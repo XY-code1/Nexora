@@ -459,17 +459,17 @@ html.high-contrast .topbar,html.high-contrast .sidebar{border-color:rgba(255,255
 
 /* Workspace: task first, secondary navigation below the reading line. */
 .app-stage.with-status { margin-right:0 }
-.app-stage.with-status~.status-panel { display:none }
+
 .app-stage.with-status .content-shell { width:100%; max-width:1240px; margin:auto }
 .topbar .eyebrow { display:none }
-.app-stage .topbar { min-height:74px; background:#090f1bec }
+.app-stage .topbar { min-height:64px; padding-block:10px; background:#090f1bec }
 .app-stage .topbar h1 { font-size:1.24rem }
 .session-tools { position:relative }
 .session-tools summary { cursor:pointer; list-style:none; padding:12px; letter-spacing:.12em; color:#afc0da }
 .session-tools>div { position:absolute; right:0; top:100%; display:grid; gap:6px; padding:8px; min-width:160px; background:#121e32; border:1px solid var(--border-subtle); border-radius:14px; box-shadow:0 16px 50px #0007 }
 .topbar .session-tools .text-button { display:block; min-height:44px }
-.sidebar .nav-group { margin-block:10px }
-.sidebar .nav-group-title { margin:8px 12px }
+.sidebar .nav-group { margin:0 0 12px; gap:2px }
+.sidebar .nav-group-title { margin:6px 0; color:#94a9c4; font-size:.69rem; letter-spacing:.1em }
 .desk,.profile-start { overflow-wrap:anywhere; color:var(--text-primary) }
 .desk p,.profile-start p { color:#a9bad1; line-height:1.8; font-size:.96rem; margin:12px 0 24px }
 .desk-location,.desk-link,.desk-counts,.desk-counts button,.desk-orbit span { display:flex; gap:9px; align-items:center }
@@ -573,3 +573,31 @@ html.high-contrast .topbar,html.high-contrast .sidebar{border-color:rgba(255,255
 @media(max-width:960px) { .profile-page .profile-layout { grid-template-columns:minmax(0,1fr) } }
 @media(max-width:700px) { .desk .desk-orbit { width:136px } }
 @media(prefers-reduced-motion:reduce) { .desk .desk-orbit { transition:none; transform:none } }
+
+/* Compact shell. Only the navigation list scrolls on short windows. */
+.app-shell .sidebar { --rail-gap:12px; display:flex; flex-direction:column }
+.app-shell .sidebar .brand { min-height:64px; padding:10px 19px; flex:none }
+.app-shell .sidebar nav { flex:1; padding:var(--rail-gap); overflow-y:auto }
+.app-shell .sidebar nav button { min-height:42px; padding-block:8px; font-size:.94rem }
+.app-shell .sidebar-footer { gap:2px; padding-top:8px; flex:none }
+.sidebar-footer .sidebar-privacy-note { margin:6px 10px 0 }
+.app-stage .topbar-actions { gap:8px; align-items:center; flex:none }
+.topbar .language-switch select { min-height:40px; background:transparent; border-color:transparent }
+.topbar .language-switch select:hover,.session-tools summary:hover,.session-tools[open] summary { background:#162338; color:var(--text-primary) }
+.session-tools summary { display:grid; place-items:center; min-width:44px; min-height:44px; border-radius:12px }
+.session-tools summary:focus-visible { outline:2px solid var(--color-cyan) }
+.session-tools>div { width:max-content; max-width:calc(100vw - 32px); max-height:calc(100dvh - 80px); overflow:auto }
+.session-tools hr { width:100%; margin:0; border:none; border-top:1px solid var(--border-subtle) }
+.topbar .session-tools .text-button { background:transparent; border:0; text-align:left }
+.topbar .session-tools .text-button:hover { background:#20334d }
+@media(max-width:840px) {
+  .app-shell .mobile-menu { top:10px }
+  .app-shell .sidebar:not(.open) { visibility:hidden }
+  .app-stage .topbar h1 { overflow-wrap:anywhere }
+}
+@media(max-height:760px) {
+  .app-shell .sidebar { --rail-gap:8px }
+  .app-shell .sidebar nav button { min-height:36px; padding-block:5px }
+  .app-shell .sidebar .nav-group { margin-bottom:6px }
+  .app-shell .sidebar-privacy-note { display:none }
+}

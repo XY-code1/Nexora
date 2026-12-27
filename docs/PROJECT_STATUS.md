@@ -72,3 +72,5 @@ Nothing is pushed automatically.
 Import is a standalone Knowledge destination (#/import). Overview prioritizes review, then first import for an empty memory space, otherwise graph exploration. Timeline and backup failures are distinct from empty results. Snapshot integrity is not evidence of recent restore testing or GitHub backup. Profile has a single empty-state action. No lifecycle or API changes.
 
 Quick notes reuse Markdown preview and selected candidate import with source quick-note. Drafts stay in component memory. The interactive canvas is decorative; only graph edges with backend evidence are highlighted. Profile links to the graph instead of drawing example relationships.
+
+P2 compact shell: language stays in the header, workspace options group contrast, candidate refresh and session controls. The guide remains in the sidebar and Settings. The mobile drawer restores focus to the current destination including Settings and closes on desktop resize.
