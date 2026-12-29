@@ -726,7 +726,7 @@ describe('review workspace', () => {
     fireEvent.change(screen.getByLabelText('预览 Provider'), { target: { value: 'local-openai' } })
     fireEvent.change(screen.getByLabelText('预览 Scope'), { target: { value: 'reflection:summary' } })
     fireEvent.click(screen.getByRole('button', { name: '生成最小化预览' }))
-    await screen.findByText('PENDING APPROVAL')
+    await screen.findByText('等待批准')
     fireEvent.click(screen.getByRole('button', { name: '批准' }))
     await screen.findByText('已批准的调用')
     fireEvent.click(screen.getByRole('button', { name: '调用 Provider' }))

@@ -13,6 +13,7 @@ type Props = {
   draft: string
   rejectionReason: string
   loading: boolean
+  stale: boolean
   saving: boolean
   onSelect: (memory: Memory) => void
   onDraft: (value: string) => void
@@ -36,6 +37,7 @@ export default function MemoryReviewPage(props: Props) {
   const [editingId, setEditingId] = useState<string | null>(null)
   const [source, setSource] = useState('')
   const [trace, setTrace] = useState(false)
+  const [focusMode, setFocusMode] = useState(false)
   const reader = useRef<HTMLElement>(null)
   const sources = useMemo(() => [...new Set(memories.map(item => item.sourceAgent).filter(Boolean))].sort(), [memories])
   const typeLabel = (value: string) => ['preference', 'note', 'onboarding'].includes(value) ? t('explore.' + value) : value
@@ -59,7 +61,7 @@ export default function MemoryReviewPage(props: Props) {
   const index = filtered.findIndex(item => item.id === props.selected?.id)
   const selected = filtered[index]
   const editing = !!selected && editingId === selected.id
-  const locked = saving || loading
+  const locked = saving || loading || props.stale
   const dirty = !!selected && (draft !== selected.content || !!rejectionReason.trim())
   function focusReader() {
     reader.current?.focus({ preventScroll: true })
@@ -87,7 +89,8 @@ export default function MemoryReviewPage(props: Props) {
   }
 
   const filtersLocked = locked || dirty || editing
-  return <section className="review-page reading-room" onKeyDown={event => {
+  return <section className={focusMode && selected ? 'review-page reading-room focused' : 'review-page reading-room'} onKeyDown={event => {
+    if (event.key === 'Escape' && focusMode && !editing) { setFocusMode(false); return }
     if (!event.altKey || event.ctrlKey || event.metaKey || editing || locked ||
         (event.target as HTMLElement).matches('input, textarea, select')) return
     const offset = event.key === 'ArrowDown' ? 1 : event.key === 'ArrowUp' ? -1 : 0
@@ -97,7 +100,6 @@ export default function MemoryReviewPage(props: Props) {
     }
   }}>
     <header className="review-heading compact-heading">
-      <div><p>{t('review.headingNote')}</p></div>
       <div className="review-stats" aria-label={t('review.statsLabel')}>
         <article><span>{t('review.statCandidate')}</span><strong>{stats.candidateMemories}</strong></article>
         <article><span>{t('review.statPending')}</span><strong>{stats.pendingReview}</strong></article>
@@ -123,17 +125,23 @@ export default function MemoryReviewPage(props: Props) {
       <aside className="candidate-queue" aria-label={t('review.queueLabel')}>
         <div className="queue-heading"><div><h3>{t('review.queueTitle')}</h3></div><span>{filtered.length} / {memories.length}</span></div>
         {loading && <div className="skeletons" aria-label={t('review.loading')}><i /><i /><i /></div>}
-        {!loading && memories.length === 0 && <EmptyState icon={<FileText size={26} />} title={t('review.emptyTitle')} description={t('review.emptyDetail')} action={<button className="primary-action" onClick={props.onOnboarding}>{t('review.viewProfile')}</button>} />}
+        {!loading && !props.stale && memories.length === 0 && <EmptyState icon={<FileText size={26} />} title={t('review.emptyTitle')} description={t('review.emptyDetail')} action={<button className="primary-action" onClick={props.onOnboarding}>{t('review.viewProfile')}</button>} />}
         {!loading && memories.length > 0 && filtered.length === 0 && <EmptyState icon={<MagnifyingGlass size={26} />} title={t('review.noMatchTitle')} description={t('review.noMatchDetail')} />}
         {!loading && filtered.map((memory) => <button disabled={locked} key={memory.id} className={`candidate-row ${memory.id === selected?.id ? 'selected' : ''}`} aria-pressed={memory.id === selected?.id} onClick={() => select(memory)}>
           <span className="candidate-icon"><FileText size={20} /></span><span className="candidate-copy"><small>{typeLabel(memory.type)} · {statusLabel(memory.status)}</small><strong>{memory.subject || t('review.unnamed')}</strong><span>{readingText(memory.content)}</span><em>{memory.sourceAgent} · {displayTime(memory.created)}</em></span>
         </button>)}
       </aside>
 
-      <section className="memory-inspector" ref={reader} tabIndex={-1} aria-busy={locked}>
+      <section className="memory-inspector" ref={reader} tabIndex={-1} aria-busy={saving || loading}>
         {!selected && !loading && filtered.length > 0 && <EmptyState title={t('review.selectPromptTitle')}
           description={t('review.selectPromptDetail')} action={<button className="primary-action" onClick={() => select(filtered[0])}>{t('explore.first')}</button>} />}
         {selected && <>
+          <div className="reader-mode">
+            <button className="desk-link" aria-pressed={focusMode} onClick={() => setFocusMode(!focusMode)}>
+              {t(focusMode ? 'folio.exit' : 'folio.focus')}
+            </button>
+            <small aria-hidden="true">{focusMode ? 'Esc' : filtered.length > 1 ? 'Alt + ↑ / ↓' : ''}</small>
+          </div>
           <div className="reader-nav" title="Alt + ↑ / ↓">
             <button disabled={locked || index <= 0} onClick={() => select(filtered[index - 1])}>↑ {t('explore.prev')}</button>
             <span aria-live="polite">{index + 1} / {filtered.length}</span>

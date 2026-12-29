@@ -45,7 +45,7 @@ export default function ConceptGuide({ open, onClose }: Props) {
     <button className="concept-scrim" aria-label={t('concepts.close')} onClick={onClose} />
     <section className="concept-dialog" role="dialog" aria-modal="true" aria-labelledby="concept-title">
       <header>
-        <div><p className="eyebrow">NEXORA / LOCAL-FIRST</p><h2 id="concept-title">{t('concepts.title')}</h2><p>{t('concepts.intro')}</p></div>
+        <div><p className="eyebrow">{t('section.nexora.local.first')}</p><h2 id="concept-title">{t('concepts.title')}</h2><p>{t('concepts.intro')}</p></div>
         <button ref={closeRef} className="icon-button" aria-label={t('concepts.close')} onClick={onClose}><X size={20} /></button>
       </header>
 

@@ -71,7 +71,7 @@ export default function GrowthDashboard({ client }: { client: ApiClient }) {
 
   return <section className="growth-dashboard" aria-label={t('growth.ariaLabel')}>
     <header className="growth-head compact-heading">
-      <div><p className="eyebrow">HUMAN 3.0 / GROWTH</p><h2 className="sr-only">Personal Growth Intelligence</h2><p>{t('growth.heading')}</p></div>
+      <div><p className="eyebrow">{t('section.human.3.0.growth')}</p><h2 className="sr-only">Personal Growth Intelligence</h2><p>{t('growth.heading')}</p></div>
       <div className="growth-stats" aria-label={t('growth.statsLabel')}>
         <article><span>Assessments</span><strong>{stats.confirmed}/{stats.assessments}</strong></article>
         <article><span>Goals</span><strong>{stats.goalDone}/{stats.goals}</strong></article>
@@ -99,7 +99,7 @@ function OverviewPane({ timeline, dimensions }: { timeline: GrowthTimeline | nul
   return <div className="growth-pane">
     <p className="growth-disclaimer">{dimensions?.disclaimer ?? t('growth.disclaimer')}</p>
     {latest ? <div className="overview-latest">
-      <p className="eyebrow">LATEST MONTH</p><h3>{latest.month}</h3>
+      <p className="eyebrow">{t('section.latest.month')}</p><h3>{latest.month}</h3>
       <p>{t('growth.latestStatus', { assessment: latest.assessment ? t('growth.recorded') : t('growth.notRecorded'), human3: latest.human3 ? t('growth.recorded') : t('growth.notRecorded'), monthly: latest.monthly ? t('growth.recorded') : t('growth.notRecorded') })}</p>
     </div> : <p className="muted">{t('growth.noRecords')}</p>}
   </div>

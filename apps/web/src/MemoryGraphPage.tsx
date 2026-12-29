@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState } from 'react'
+import { useDeferredValue, useEffect, useMemo, useRef, useState } from 'react'
 import { ReactFlow, Background, Controls, type Edge, type Node, type ReactFlowInstance, useEdgesState, useNodesState } from '@xyflow/react'
 import '@xyflow/react/dist/style.css'
 import type { ApiClient, MemoryGraph, MemoryGraphNode } from './api'
@@ -14,6 +14,7 @@ export default function MemoryGraphPage({ client, onReview, onImport }: Props) {
   const [attempt, retry] = useState(0)
   const [error, setError] = useState('')
   const [query, setQuery] = useState('')
+  const search = useDeferredValue(query)
   const [status, setStatus] = useState('all')
   const [selected, setSelected] = useState<MemoryGraphNode | null>(null)
   const [traceId, setTraceId] = useState('')
@@ -32,7 +33,7 @@ export default function MemoryGraphPage({ client, onReview, onImport }: Props) {
   const sources = useMemo(() => [...new Set(graph?.nodes.flatMap(item => item.sourceAgent ? [item.sourceAgent] : []))].sort(), [graph])
   const visible = useMemo(() => {
     if (!graph) return []
-    const needle = query.trim().toLocaleLowerCase()
+    const needle = search.trim().toLocaleLowerCase()
     const matches = graph.nodes.filter(item => item.kind !== 'topic' &&
       (!source || item.sourceAgent === source) &&
       (status === 'all' || item.status === status) &&
@@ -52,7 +53,7 @@ export default function MemoryGraphPage({ client, onReview, onImport }: Props) {
       if (edge.target === focusId) neighborhood.add(edge.source)
     }
     return candidates.filter(item => neighborhood.has(item.id))
-  }, [graph, query, status, source, focusId])
+  }, [graph, search, status, source, focusId])
 
   useEffect(() => {
     if (!graph) return

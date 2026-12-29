@@ -113,7 +113,7 @@ export default function ProviderAuthPage({ client }: Props) {
 
   return <section className="provider-page">
     <header className="backup-heading compact-heading">
-      <div><p className="eyebrow">AI PROVIDER / EXPLICIT AUTHORIZATION</p><p>{t('provider.heading')}</p></div>
+      <div><p className="eyebrow">{t('section.ai.provider.explicit.authorization')}</p><p>{t('provider.heading')}</p></div>
       <span className="boundary-badge"><ShieldCheck size={18} />{t('provider.noAutoSend')}</span>
     </header>
 
@@ -121,13 +121,13 @@ export default function ProviderAuthPage({ client }: Props) {
 
     <section className="provider-layout">
       <section className="provider-panel">
-        <header><p className="eyebrow">AUTHORIZED PROVIDERS</p><h3>{t('provider.authorizedTitle')}</h3></header>
+        <header><p className="eyebrow">{t('section.authorized.providers')}</p><h3>{t('provider.authorizedTitle')}</h3></header>
         {overview?.providers.length ? <ul className="provider-list">{overview.providers.map((item) => <li key={item.provider}>
           <div><strong>{item.provider}</strong><small>{item.scopes.join(' · ')}</small></div>
           <button className="text-button" onClick={() => revoke(item)} disabled={Boolean(busy)}>{t('provider.revoke')}</button>
         </li>)}</ul> : <p className="muted">{t('provider.noProviders')}</p>}
 
-        <header><p className="eyebrow">AUTHORIZE</p><h3>{t('provider.addTitle')}</h3></header>
+        <header><p className="eyebrow">{t('section.authorize')}</p><h3>{t('provider.addTitle')}</h3></header>
         <label className="provider-field">{t('provider.providerName')}<input aria-label={t('provider.providerNameAria')} value={provider} onChange={(event) => setProvider(event.target.value)} placeholder={t('provider.providerPlaceholder')} /></label>
         <div className="provider-scopes" role="group" aria-label={t('provider.scopeLabel')}>
           {Object.keys(knownScopes).map((scope) => <label key={scope} className="provider-scope"><input type="checkbox" checked={scopes.includes(scope)} onChange={() => toggleScope(scope)} /><span><strong>{scope}</strong><small>{knownScopes[scope].join(', ')}</small></span></label>)}
@@ -136,7 +136,7 @@ export default function ProviderAuthPage({ client }: Props) {
       </section>
 
       <section className="provider-panel">
-        <header><p className="eyebrow">CALL PREVIEW / DATA MINIMIZATION</p><h3>{t('provider.previewTitle')}</h3></header>
+        <header><p className="eyebrow">{t('section.call.preview.data.minimization')}</p><h3>{t('provider.previewTitle')}</h3></header>
         <div className="provider-field-row">
           <label className="provider-field">Provider<input aria-label={t('provider.previewProviderAria')} value={previewProvider} onChange={(event) => setPreviewProvider(event.target.value)} placeholder={t('provider.providerPlaceholder')} /></label>
           <label className="provider-field">Scope<select aria-label={t('provider.previewScopeAria')} value={previewScope} onChange={(event) => setPreviewScope(event.target.value)}><option value="">{t('provider.selectScope')}</option>{Object.keys(knownScopes).map((scope) => <option key={scope} value={scope}>{scope}</option>)}</select></label>
@@ -145,7 +145,7 @@ export default function ProviderAuthPage({ client }: Props) {
         <button className="secondary-action" onClick={() => void preview()} disabled={Boolean(busy) || !previewProvider.trim() || !previewScope}><Eye size={16} />{t('provider.generatePreview')}</button>
 
         {pending.length > 0 && <div className="provider-pending">
-          <p className="eyebrow">PENDING APPROVAL</p>
+          <p className="eyebrow">{t('section.pending.approval')}</p>
           {pending.map((item) => <div key={item.requestId} className="provider-pending-item">
             <div><strong>{item.provider}</strong><small>{item.scope} · {Object.keys(item.preview).join(', ') || t('provider.empty')}</small></div>
             <div className="provider-pending-actions">
@@ -158,7 +158,7 @@ export default function ProviderAuthPage({ client }: Props) {
     </section>
 
     <section className="provider-panel">
-      <header><p className="eyebrow">CONNECTORS / REAL CALLS</p><h3>{t('provider.connectorsTitle')}</h3></header>
+      <header><p className="eyebrow">{t('section.connectors.real.calls')}</p><h3>{t('provider.connectorsTitle')}</h3></header>
       <div className="provider-field-row">
         <label className="provider-field">{t('provider.providerType')}<select aria-label={t('provider.providerTypeAria')} value={connector.provider} onChange={(event) => setConnector((current) => ({ ...current, provider: event.target.value, baseUrl: adapters?.defaultBaseUrls[event.target.value] ?? '' }))}>{Object.entries(adapters?.providers ?? {}).map(([key, label]) => <option key={key} value={key}>{key} — {label}</option>)}</select></label>
         <label className="provider-field">{t('provider.model')}<input aria-label={t('provider.modelAria')} value={connector.model} onChange={(event) => setConnector((current) => ({ ...current, model: event.target.value }))} placeholder={t('provider.modelPlaceholder')} /></label>
@@ -173,7 +173,7 @@ export default function ProviderAuthPage({ client }: Props) {
     </section>
 
     <section className="provider-panel">
-      <header><p className="eyebrow">APPROVED CALLS / SEND</p><h3>{t('provider.approvedTitle')}</h3></header>
+      <header><p className="eyebrow">{t('section.approved.calls.send')}</p><h3>{t('provider.approvedTitle')}</h3></header>
       {!approved.length ? <p className="muted">{t('provider.approvedEmpty')}</p> : <ul className="provider-list">{approved.map((item) => <li key={item.requestId}>
         <div><strong>{item.provider}</strong><small>{item.scope} · {Object.keys(item.payload).join(', ') || t('provider.empty')}</small></div>
         <button className="primary-action" onClick={() => void callApproved(item)} disabled={Boolean(calling) || !adapters?.configured.some((config) => config.provider === item.provider)}>{calling === item.requestId ? t('provider.calling') : t('provider.call')}</button>
@@ -183,7 +183,7 @@ export default function ProviderAuthPage({ client }: Props) {
     </section>
 
     <section className="provider-audit">
-      <header><div><p className="eyebrow">CALL AUDIT / APPEND ONLY</p><h3>{t('provider.auditTitle')}</h3></div><span>{audit?.integrity.status ?? '—'} · {audit?.integrity.events ?? 0} events</span></header>
+      <header><div><p className="eyebrow">{t('section.call.audit.append.only')}</p><h3>{t('provider.auditTitle')}</h3></div><span>{audit?.integrity.status ?? '—'} · {audit?.integrity.events ?? 0} events</span></header>
       {audit?.items.length ? <ul className="provider-audit-list">{audit.items.map((item) => <li key={item.eventId}>
         <span className={`provider-result ${item.result}`}>{item.result}</span>
         <div><strong>{item.details.provider || '—'}</strong><small>{item.scope} · {item.details.fieldCount} fields · {item.details.droppedFields.length} dropped</small></div>

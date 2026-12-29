@@ -46,3 +46,45 @@ test('Personal Profile narrow layout uses drawer and does not overflow', async (
   await page.screenshot({ path: resolve(shots, 'personal-profile-narrow.png'), fullPage: true })
   expect(errors).toEqual([])
 })
+
+test('Profile filters visible sections and does not expose protected content on retry', async ({ page }) => {
+  await page.emulateMedia({ reducedMotion: 'reduce' })
+  await page.setViewportSize({ width: 1024, height: 768 })
+  let mode = 'visible'
+  await page.route('**/api/v1/visualization/profile', route => mode === 'error'
+    ? route.fulfill({ status: 503, json: { error: { message: 'Unavailable' } } })
+    : route.fulfill({ json: { data: {
+        protected: mode === 'protected', access: 'private', hasConfirmedMemories: true,
+        sections: mode === 'hidden' ? [] : [{ title: '目标', items: ['练习吉他'] }, { title: '习惯', items: ['晚上阅读'] }],
+      } } }))
+  await connect(page)
+  const profile = page.getByRole('button', { name: '个人档案', exact: true })
+  await profile.click()
+  await expect(page.getByText('练习吉他')).toBeVisible()
+  await page.getByLabel('搜索档案内容').fill('阅读')
+  await expect(page.getByText('练习吉他')).toHaveCount(0)
+  await expect(page.getByText('晚上阅读')).toBeVisible()
+  await page.getByLabel('全部分类').selectOption('目标')
+  await expect(page.getByText('没有匹配结果')).toBeVisible()
+  await page.getByRole('button', { name: '清除筛选' }).click()
+  await expect(page.getByText('练习吉他')).toBeVisible()
+  expect(await page.locator('.folio').evaluate(el => getComputedStyle(el).animationName)).toBe('none')
+  await page.getByRole('combobox', { name: '语言' }).selectOption('en')
+  await expect(page.getByLabel('Search profile')).toBeVisible()
+  await expect(page.getByText('Profile entries shown: 2')).toBeVisible()
+  await page.screenshot({ path: resolve(shots, 'profile-fixture-en-1024.png') })
+  await page.getByRole('combobox', { name: 'Language' }).selectOption('zh-CN')
+  mode = 'hidden'
+  await page.getByRole('button', { name: '概览', exact: true }).click()
+  await profile.click()
+  await expect(page.getByText('已有确认记忆，当前没有可展示的档案条目。')).toBeVisible()
+  await expect(page.getByText('档案还是空的')).toHaveCount(0)
+  mode = 'error'
+  await page.getByRole('button', { name: '概览', exact: true }).click()
+  await profile.click()
+  await expect(page.getByText('档案读取失败')).toBeVisible()
+  mode = 'protected'
+  await page.getByRole('button', { name: '刷新数据', exact: true }).click()
+  await expect(page.locator('.protected')).toContainText('private')
+  await expect(page.getByText('练习吉他')).toHaveCount(0)
+})
